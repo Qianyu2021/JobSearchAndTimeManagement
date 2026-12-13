@@ -1,10 +1,12 @@
 """Sample records for the UI preview. No database writes or service calls."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 DEMO_USER = {"id": 1, "display_name": "Demo user"}
 DEMO_DATE = date(2026, 5, 13)
 DEMO_TOMORROW = DEMO_DATE + timedelta(days=1)
+DEMO_TIMEZONE = "America/New_York"
 
 JOB_STATUSES = (
     "new",
@@ -208,7 +210,7 @@ PROFILES = (
         "resume_id": 1,
         "skill_min_jobs": 3,
         "skill_min_percentage": 25,
-        "timezone": "America/New_York",
+        "timezone": DEMO_TIMEZONE,
         "weekly_hours": dict.fromkeys(
             ("Mon", "Tue", "Wed", "Thu", "Fri"), "09:00–12:00"
         ),
@@ -217,94 +219,104 @@ PROFILES = (
     },
 )
 
-TASKS = (
-    {
-        "id": 1,
-        "user_id": 1,
-        "date": DEMO_DATE,
-        "title": "Review new job matches",
-        "kind": "work",
-        "start_time": "09:00",
-        "end_time": "09:25",
-        "estimated_minutes": 25,
-        "actual_minutes": 22,
-        "done": True,
-        "carry_over_count": 0,
-    },
-    {
-        "id": 2,
-        "user_id": 1,
-        "date": DEMO_DATE,
-        "title": "Apply: Machine Learning Engineer @ Northstar Labs",
-        "job_id": 1,
-        "kind": "work",
-        "start_time": "09:30",
-        "end_time": "10:15",
-        "estimated_minutes": 45,
-        "done": False,
-        "carry_over_count": 1,
-    },
-    {
-        "id": 3,
-        "user_id": 1,
-        "date": DEMO_DATE,
-        "title": "Deploy a sample app",
-        "kind": "study",
-        "start_time": "14:00",
-        "end_time": "14:45",
-        "study_session_id": 2,
-        "estimated_minutes": 45,
-        "done": False,
-        "carry_over_count": 0,
-    },
-    {
-        "id": 4,
-        "user_id": 1,
-        "date": DEMO_DATE,
-        "title": "Portfolio cleanup",
-        "kind": "work",
-        "start_time": None,
-        "end_time": None,
-        "estimated_minutes": 60,
-        "done": False,
-        "carry_over_count": 2,
-    },
-    {
-        "id": 5,
-        "user_id": 1,
-        "date": DEMO_TOMORROW,
-        "title": "Practice Kubernetes services",
-        "kind": "study",
-        "start_time": "14:00",
-        "end_time": "14:45",
-        "study_session_id": 3,
-        "estimated_minutes": 45,
-        "done": False,
-        "carry_over_count": 0,
-    },
-    {
-        "id": 6,
-        "user_id": 1,
-        "date": DEMO_TOMORROW,
-        "title": "Review saved roles",
-        "kind": "work",
-        "start_time": "09:00",
-        "end_time": "09:30",
-        "estimated_minutes": 30,
-        "done": False,
-        "carry_over_count": 0,
-    },
-)
 
-DAY_OVERRIDES = (
-    {
-        "user_id": 1,
-        "date": DEMO_DATE,
-        "commitments": [
-            {"title": "Team meetup", "start_time": "12:00", "end_time": "13:00"}
-        ],
-    },
-)
+def _block(day: date, start: str, end: str) -> dict:
+    zone = ZoneInfo(DEMO_TIMEZONE)
+    return {
+        key: datetime.fromisoformat(f"{day}T{time}").replace(tzinfo=zone).isoformat()
+        for key, time in (("start", start), ("end", end))
+    }
+
+
+def _task(
+    task_id: int, title: str, minutes: int, slot: dict | None = None, **fields
+) -> dict:
+    return {
+        "id": task_id,
+        "title": title,
+        "kind": "work",
+        "estimated_minutes": minutes,
+        "actual_minutes": None,
+        "priority": 0,
+        "deadline": None,
+        "done": False,
+        "carry_over_count": 0,
+        "study_session_id": None,
+        "job_id": None,
+        **(slot or {"start": None, "end": None}),
+        **fields,
+    }
+
+
+def get_day_plan(user_id: int, day: date) -> dict:
+    """Stand-in for the planner day read; the shape matches the service response."""
+    plan = {
+        "date": day.isoformat(),
+        "timezone": DEMO_TIMEZONE if user_id == DEMO_USER["id"] else "UTC",
+        "scheduled": [],
+        "unscheduled": [],
+        "commitments": [],
+    }
+    if user_id != DEMO_USER["id"]:
+        return plan
+    if day == DEMO_DATE:
+        plan["scheduled"] = [
+            _task(
+                1,
+                "Review new job matches",
+                25,
+                _block(day, "09:00", "09:25"),
+                actual_minutes=22,
+                done=True,
+            ),
+            _task(
+                2,
+                "Apply: Machine Learning Engineer @ Northstar Labs",
+                45,
+                _block(day, "09:30", "10:15"),
+                job_id=1,
+                carry_over_count=1,
+            ),
+            _task(
+                3,
+                "Deploy a sample app",
+                45,
+                _block(day, "14:00", "14:45"),
+                kind="study",
+                study_session_id=2,
+            ),
+        ]
+        plan["unscheduled"] = [_task(4, "Portfolio cleanup", 60, carry_over_count=2)]
+        plan["commitments"] = [_block(day, "12:00", "13:00")]
+    elif day == DEMO_TOMORROW:
+        plan["scheduled"] = [
+            _task(6, "Review saved roles", 30, _block(day, "09:00", "09:30")),
+            _task(
+                5,
+                "Practice Kubernetes services",
+                45,
+                _block(day, "14:00", "14:45"),
+                kind="study",
+                study_session_id=3,
+            ),
+        ]
+    return plan
+
+
+def get_week_study(user_id: int, start: date) -> list[dict]:
+    result = []
+    for offset in range(7):
+        plan = get_day_plan(user_id, start + timedelta(days=offset))
+        result.append(
+            {
+                "date": plan["date"],
+                "study": [
+                    task for task in plan["scheduled"] if task["kind"] == "study"
+                ],
+            }
+        )
+    return result
+
 
 LEARNING_PLANS = (
     {

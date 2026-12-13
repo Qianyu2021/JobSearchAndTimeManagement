@@ -1,4 +1,4 @@
-{% macro day_timeline(day_label, timezone, timeline, unscheduled) %}
+{% macro day_timeline(day_label, timezone, timeline, unscheduled, study_labels) %}
 <section class="panel">
   <h2>Day timeline</h2>
   <p class="muted">{{ day_label }}{% if timezone %} · {{ timezone }}{% endif %}</p>
@@ -6,9 +6,9 @@
   <ol class="timeline">
     {% for item in timeline %}
     <li class="timeline-item{% if item.kind == 'commitment' %} commitment{% endif %}">
-      <span class="timeline-time"><time>{{ item.start_time }}</time>–<time>{{ item.end_time }}</time></span>
+      <span class="timeline-time"><time datetime="{{ item.start }}">{{ item.start_time }}</time>–<time datetime="{{ item.end }}">{{ item.end_time }}</time></span>
       {% if item.kind == 'commitment' %}
-      <div><strong>{{ item.title }}</strong><p class="muted">Commitment</p></div>
+      <div><strong>Reserved time</strong><p class="muted">Commitment</p></div>
       {% else %}
       <div>
         <label class="task">
@@ -16,7 +16,7 @@
           <span>{{ item.title }}</span>
         </label>
         <p class="muted">
-          {{ item.estimated_minutes }} min{% if item.session_label %} · {{ item.session_label }}{% endif %}
+          {{ item.estimated_minutes }} min{% if item.study_session_id in study_labels %} · {{ study_labels[item.study_session_id] }}{% endif %}
           {% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}
         </p>
       </div>

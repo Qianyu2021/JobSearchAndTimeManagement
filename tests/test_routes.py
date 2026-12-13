@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routes.common import DemoUser, get_current_user
-from app.ui_fixtures import CHAT_MESSAGES, JOBS
+from app.ui_fixtures import CHAT_MESSAGES, DEMO_DATE, JOBS, get_day_plan, get_week_study
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def route_client():
             (
                 "Review new job matches",
                 "Carried 1×",
-                "Team meetup",
+                "Commitment",
                 "45 min",
                 "Kubernetes, session 2 of 3",
                 "Portfolio cleanup",
@@ -184,6 +184,38 @@ def test_navigation_links_all_sample_pages(route_client):
         "/settings",
         "/learned",
     }
+
+
+def test_planner_fixtures_follow_read_service_contract():
+    plan = get_day_plan(1, DEMO_DATE)
+    assert set(plan) == {"date", "timezone", "scheduled", "unscheduled", "commitments"}
+    assert (plan["date"], plan["timezone"]) == ("2026-05-13", "America/New_York")
+    assert plan["commitments"] == [
+        {"start": "2026-05-13T12:00:00-04:00", "end": "2026-05-13T13:00:00-04:00"}
+    ]
+    for task in [*plan["scheduled"], *plan["unscheduled"]]:
+        assert set(task) == {
+            "id",
+            "title",
+            "kind",
+            "estimated_minutes",
+            "actual_minutes",
+            "priority",
+            "deadline",
+            "done",
+            "carry_over_count",
+            "study_session_id",
+            "job_id",
+            "start",
+            "end",
+        }
+    assert plan["scheduled"][0]["start"] == "2026-05-13T09:00:00-04:00"
+    assert plan["unscheduled"][0]["start"] is plan["unscheduled"][0]["end"] is None
+    week = get_week_study(1, DEMO_DATE)
+    assert len(week) == 7
+    assert week[0] == {"date": "2026-05-13", "study": [plan["scheduled"][2]]}
+    assert week[-1] == {"date": "2026-05-19", "study": []}
+    assert get_day_plan(2, DEMO_DATE)["scheduled"] == []
 
 
 def test_plan_date_selection_and_empty_day(route_client):

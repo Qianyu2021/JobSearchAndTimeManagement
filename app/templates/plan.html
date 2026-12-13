@@ -5,7 +5,7 @@
   <label>Plan date <input type="date" name="day" value="{{ selected_day }}" required></label>
   <button type="submit">View date</button>
 </form>
-{{ day_timeline(day_label, timezone, timeline, unscheduled) }}
+{{ day_timeline(day_label, timezone, timeline, unscheduled, study_labels) }}
 <section class="panel">
   <h2>Week view</h2>
   <p class="muted">Scheduled study sessions starting from the selected date.</p>
@@ -18,7 +18,9 @@
           <th scope="row"><a href="{{ url_for('plan') }}?day={{ date }}">{{ date.strftime('%a, %b %d') }}</a></th>
           <td>
             {% for item in sessions %}
-            <div>{{ item.start_time }} · {{ item.title }} ({{ item.estimated_minutes }} min) <span class="muted">{{ item.session_label }}</span></div>
+            <div><time datetime="{{ item.start }}">{{ item.start_time }}</time> · {{ item.title }} ({{ item.estimated_minutes }} min)
+              {% if item.study_session_id in study_labels %}<span class="muted">{{ study_labels[item.study_session_id] }}</span>{% endif %}
+            </div>
             {% else %}None{% endfor %}
           </td>
         </tr>

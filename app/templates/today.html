@@ -2,7 +2,7 @@
 {% from "day.html" import day_timeline %}
 {% block content %}
 <div class="dashboard">
-  <div>{{ day_timeline(day_label, timezone, timeline, unscheduled) }}</div>
+  <div>{{ day_timeline(day_label, timezone, timeline, unscheduled, study_labels) }}</div>
   <div>
     <section class="panel">
       <h2>Top new job matches</h2>
