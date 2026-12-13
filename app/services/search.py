@@ -14,8 +14,16 @@ from app.config import get_settings
 from app.llm import LLM, LLMClient, LLMError, LLMOutputError
 from app.models import Job, Memory, Profile, Resume, SearchRun, Source, SourceStat, User
 from app.skills_norm import missing_skills, normalize_skills
-from app.sources import Board, JobRecord, SourceError, find_board
-from app.sources import careers_page, funding, rss, serpapi
+from app.sources import (
+    Board,
+    JobRecord,
+    SourceError,
+    careers_page,
+    find_board,
+    funding,
+    rss,
+    serpapi,
+)
 from app.sources.base import web_url
 
 _LOG = logging.getLogger(__name__)
@@ -48,6 +56,7 @@ _REFUSES_SPONSORSHIP = re.compile(
     r"without (?:visa |employer )?sponsorship)\b",
     re.IGNORECASE,
 )
+_MENTIONS_SPONSORSHIP = re.compile(r"sponsor|authori[sz]|h-?1b|visa", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,9 +94,13 @@ def _board_job_id(job: JobRecord) -> str | None:
     greenhouse_id = dict(parse_qsl(parsed.query)).get("gh_jid")
     if greenhouse_id and greenhouse_id.isdecimal():
         return "greenhouse:" + greenhouse_id
-    if parsed.hostname in {"boards.greenhouse.io", "job-boards.greenhouse.io"}:
-        if len(path) >= 3 and path[1] == "jobs" and path[2].isdecimal():
-            return "greenhouse:" + path[2]
+    if (
+        parsed.hostname in {"boards.greenhouse.io", "job-boards.greenhouse.io"}
+        and len(path) >= 3
+        and path[1] == "jobs"
+        and path[2].isdecimal()
+    ):
+        return "greenhouse:" + path[2]
     if len(path) >= 2 and re.fullmatch(r"[0-9a-fA-F-]{36}", path[1]):
         if parsed.hostname == "jobs.ashbyhq.com":
             return "ashby:" + path[1].lower()
@@ -309,7 +322,11 @@ def fetch_jobs(
         if source.type in _BOARD_TYPES and batch:
             available_boards.add(Board(source.type, source.config["slug"]))
     for company in dict.fromkeys(profile.target_companies):
-        if any(_normalize(item.job.company) == _normalize(company) for item in fetched):
+        if any(
+            item.job.source_type in _BOARD_TYPES
+            and _normalize(item.job.company) == _normalize(company)
+            for item in fetched
+        ):
             continue
         try:
             board = find_board(company, client=client)
@@ -394,13 +411,14 @@ def apply_scoring_rules(job: Job, profile: Profile, result: dict) -> None:
     job.score = min(
         100, result["score"] + (_TARGET_BOOST if job.is_target_company else 0)
     )
-    job.sponsorship = (
-        "not offered"
-        if _REFUSES_SPONSORSHIP.search(job.description)
-        else result["sponsorship"]
-    )
+    if _REFUSES_SPONSORSHIP.search(job.description):
+        job.sponsorship = "not_offered"
+    elif not _MENTIONS_SPONSORSHIP.search(job.description):
+        job.sponsorship = "unknown"
+    else:
+        job.sponsorship = result["sponsorship"]
     job.meets_requirements = result["meets_requirements"] and not (
-        profile.visa_sponsorship and job.sponsorship == "not offered"
+        profile.visa_sponsorship and job.sponsorship == "not_offered"
     )
     for field in ("why_picked", "concerns", "years_required", "salary", "remote"):
         setattr(job, field, result[field])
@@ -514,6 +532,6 @@ def run_due_searches(
                     if isinstance(llm, LLMClient):
                         llm.close()
             completed.append(user_id)
-        except Exception:
-            _LOG.warning("Scheduled search failed for a user")
+        except Exception as exc:  # noqa: BLE001 - isolate each user's scheduled search.
+            _LOG.warning("Scheduled search failed (%s)", type(exc).__name__)
     return completed
