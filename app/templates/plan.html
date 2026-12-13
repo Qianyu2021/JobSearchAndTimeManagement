@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "day.html" import day_timeline %}
+{% from "day.html" import day_timeline with context %}
 {% block content %}
 <form class="panel filters" action="{{ url_for('plan') }}">
   <label>Plan date <input type="date" name="day" value="{{ selected_day }}" required></label>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "day.html" import day_timeline %}
+{% from "day.html" import day_timeline with context %}
 {% block content %}
 <div class="dashboard">
   <div>{{ day_timeline(day_label, timezone, timeline, unscheduled, study_labels) }}</div>
@@ -17,7 +17,7 @@
       <h2>Open suggestions</h2>
       <ul class="stack">
         {% for change in suggestions %}
-        <li>Add “{{ change.proposed_value }}” to excluded titles.</li>
+        <li>{% for field, values in change.changes.items() %}{{ field | replace("_", " ") | capitalize }}: {{ values | join(", ") if values is sequence and values is not string else values }}{% endfor %}</li>
         {% else %}<li>No open suggestions.</li>{% endfor %}
       </ul>
       <a href="{{ url_for('job_chat') }}">Review in Job Agent chat</a>

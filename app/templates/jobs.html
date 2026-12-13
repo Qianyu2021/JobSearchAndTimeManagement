@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<p class="muted">Explore ranked sample matches. Filters work; job actions are not connected in this preview.</p>
+<p class="muted">Explore ranked sample matches. Changes affect only the shared preview until it restarts. Don’t enter private information.</p>
 <form action="{{ url_for('jobs') }}" class="panel filters">
   <label>Minimum score <input type="number" name="min_score" min="0" max="100" value="{{ min_score }}" required></label>
   <label>Status
@@ -15,7 +15,7 @@
     <select name="source">
       <option value="">Any source</option>
       {% for option in sources %}
-      <option{% if source == option %} selected{% endif %}>{{ option }}</option>
+      <option value="{{ option }}"{% if source == option %} selected{% endif %}>{{ option | source_label }}</option>
       {% endfor %}
     </select>
   </label>
@@ -26,19 +26,20 @@
 {% for job in jobs %}
 {% set link = job.url | external_link %}
 {% set match = resume_matches.get(job.id) %}
+{% set funded = funding.get(job.funded_company_id) %}
 <article class="panel job" id="job-{{ job.id }}" aria-labelledby="job-title-{{ job.id }}">
   <div class="split">
     <div>
       <div class="badges">
-        {% if job.target_company %}<span class="badge accent">Target company</span>{% endif %}
-        {% if job.funding_badge %}<span class="badge accent">{{ job.funding_badge }}</span>{% endif %}
-        {% if job.posted_date %}<span class="badge">Posted <time datetime="{{ job.posted_date }}">{{ job.posted_date }}</time></span>{% endif %}
+        {% if job.is_target_company %}<span class="badge accent">Target company</span>{% endif %}
+        {% if funded %}<span class="badge accent">Recently funded · {{ funded.round }}, {{ funded.amount }}</span>{% endif %}
+        {% if job.posted_at %}<span class="badge">Posted <time datetime="{{ job.posted_at.isoformat() }}">{{ job.posted_at.date() }}</time></span>{% endif %}
       </div>
       <h3 id="job-title-{{ job.id }}">
         {% if link %}<a href="{{ link }}">{{ job.title }} @ {{ job.company }}</a>
         {% else %}{{ job.title }} @ {{ job.company }}{% endif %}
       </h3>
-      <p class="muted">{{ job.location }} · {{ job.remote }} · {{ job.source_type }}</p>
+      <p class="muted">{{ job.location or "Location not stated" }}{% if job.remote %} · {{ job.remote }}{% endif %} · {{ job.source_type | source_label }}</p>
     </div>
     <p class="score"><strong>{{ job.score }}</strong><span> / 100</span></p>
   </div>
@@ -46,11 +47,11 @@
   <h4>Why I picked it</h4>
   <p>{{ job.why_picked }}</p>
   <dl class="facts">
-    <div><dt>Experience required</dt><dd>{{ job.years_required }}</dd>
+    <div><dt>Experience required</dt><dd>{{ job.years_required or "Not stated" }}</dd>
       {% if job.experience_gap %}<dd class="flag">{{ job.experience_gap }}</dd>{% endif %}
     </div>
-    <div><dt>Sponsorship</dt><dd>{{ job.sponsorship }}</dd></div>
-    <div><dt>Salary</dt><dd>{{ job.salary }}</dd></div>
+    <div><dt>Sponsorship</dt><dd>{{ job.sponsorship | replace("_", " ") | capitalize }}</dd></div>
+    <div><dt>Salary</dt><dd>{{ job.salary or "" }}</dd></div>
     <div><dt>Missing skills</dt><dd>{{ job.missing_skills | join(", ") or "None" }}</dd></div>
   </dl>
   <section class="inset">
@@ -62,20 +63,31 @@
       <div><dt>Missing</dt><dd>{{ match.missing | join(", ") or "None" }}</dd></div>
     </dl>
     {% else %}<p>No match available.</p>{% endif %}
-    <button type="button" disabled>Tailor resume</button>
+    <form action="{{ url_for('create_tailoring') }}" method="post" data-json-action data-json-fields="job_id" data-next="{{ url_for('resume') }}?job_id={{ job.id }}">
+      <input type="hidden" name="job_id" value="{{ job.id }}">
+      <button type="submit">Tailor resume</button>
+    </form>
   </section>
   <div class="actions">
-    <button type="button" disabled>Like</button>
-    <button type="button" disabled>Dislike</button>
-    <label>Feedback reason <input disabled placeholder="Optional"></label>
+    <form action="{{ url_for('job_feedback', job_id=job.id) }}" method="post" data-json-action>
+      <label>Feedback reason <input name="reason" maxlength="500" placeholder="Optional"></label>
+      <button type="submit" name="feedback" value="like">Like</button>
+      <button type="submit" name="feedback" value="dislike">Dislike</button>
+    </form>
+    <form action="{{ url_for('job_status', job_id=job.id) }}" method="post" data-json-action data-method="PATCH">
     <label>Status
-      <select disabled>
+      <select name="status">
         {% for option in statuses %}
         <option{% if job.status == option %} selected{% endif %}>{{ option | capitalize }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="button" disabled>Add apply task</button>
+    <button type="submit">Save status</button>
+    </form>
+    <form action="{{ url_for('create_apply_task', job_id=job.id) }}" method="post" data-json-action data-success="Apply task is on the preview plan.">
+      <button type="submit">Add apply task</button>
+    </form>
+    {% if job.feedback %}<span class="badge">Feedback: {{ job.feedback | capitalize }}</span>{% endif %}
   </div>
 </article>
 {% else %}

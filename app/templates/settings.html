@@ -6,17 +6,17 @@
   <section class="panel">
     <h2>Job requirements</h2>
     <dl class="settings-list">
-      <div><dt>Target titles</dt><dd>{{ profile.target_titles }}</dd></div>
-      <div><dt>Required keywords</dt><dd>{{ profile.include_keywords }}</dd></div>
-      <div><dt>Locations</dt><dd>{{ profile.locations }}</dd></div>
+      <div><dt>Target titles</dt><dd>{{ profile.target_titles | join(", ") }}</dd></div>
+      <div><dt>Required keywords</dt><dd>{{ profile.include_keywords | join(", ") }}</dd></div>
+      <div><dt>Locations</dt><dd>{{ profile.locations | join(", ") }}</dd></div>
       <div><dt>Remote preference</dt><dd>{{ profile.remote_preference }}</dd></div>
-      <div><dt>Sponsorship</dt><dd>{{ profile.visa_sponsorship }} · {{ profile.visa_type }}</dd></div>
-      <div><dt>Salary floor</dt><dd>{{ profile.min_salary }}</dd></div>
+      <div><dt>Sponsorship</dt><dd>{{ "Required" if profile.visa_sponsorship else "Not required" }}{% if profile.visa_type %} · {{ profile.visa_type }}{% endif %}</dd></div>
+      <div><dt>Salary floor</dt><dd>{{ "${:,}".format(profile.min_salary) if profile.min_salary else "None" }}</dd></div>
       <div><dt>Seniority</dt><dd>{{ profile.seniority }}</dd></div>
-      <div><dt>Target companies</dt><dd>{{ profile.target_companies }}</dd></div>
-      <div><dt>Excluded companies</dt><dd>{{ profile.excluded_companies }}</dd></div>
-      <div><dt>Excluded titles</dt><dd>{{ profile.excluded_titles }}</dd></div>
-      <div><dt>Excluded keywords</dt><dd>{{ profile.exclude_keywords }}</dd></div>
+      <div><dt>Target companies</dt><dd>{{ profile.target_companies | join(", ") or "None" }}</dd></div>
+      <div><dt>Excluded companies</dt><dd>{{ profile.excluded_companies | join(", ") or "None" }}</dd></div>
+      <div><dt>Excluded titles</dt><dd>{{ profile.excluded_titles | join(", ") or "None" }}</dd></div>
+      <div><dt>Excluded keywords</dt><dd>{{ profile.exclude_keywords | join(", ") or "None" }}</dd></div>
       <div><dt>Other requirements</dt><dd>{{ profile.extra_requirements }}</dd></div>
     </dl>
   </section>
@@ -26,7 +26,7 @@
       <div><dt>Search frequency</dt><dd>Every {{ profile.search_frequency_hours }} hours</dd></div>
       <div><dt>Resume</dt><dd><a href="{{ url_for('resume') }}">View resume versions</a></dd></div>
       <div><dt>Skills</dt><dd>{{ profile.skills | join(", ") }}</dd></div>
-      <div><dt>Skill-suggestion thresholds</dt><dd>{{ profile.skill_min_jobs }} jobs, or {{ profile.skill_min_percentage }}% of jobs (minimum 2)</dd></div>
+      <div><dt>Skill-suggestion thresholds</dt><dd>{{ profile.skill_suggestion_min_count }} jobs, or {{ "{:.0%}".format(profile.skill_suggestion_min_fraction) }} of jobs (minimum {{ profile.skill_suggestion_fraction_min_jobs }})</dd></div>
     </dl>
   </section>
 </div>
@@ -50,9 +50,9 @@
   <ul class="stack">
     {% for entry in entries %}
     <li>
-      <strong>{{ entry.action }}</strong> · <time datetime="{{ entry.date }}">{{ entry.date }}</time>
-      <p>{{ entry.agent | capitalize }} Agent: {{ entry.detail }}</p>
-      {% if entry.undo_info %}<button type="button" disabled>Undo</button>{% endif %}
+      <strong>{{ entry.event }}</strong> · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at.date() }}</time>
+      <p>{{ entry.agent | capitalize }} Agent: {{ entry.message }}</p>
+      {% if entry.undo_data %}<button type="button" disabled>Undo</button>{% endif %}
     </li>
     {% else %}<li>No recent activity.</li>{% endfor %}
   </ul>

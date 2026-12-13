@@ -7,13 +7,25 @@
     <li class="message {{ 'from-user' if message.role == 'user' else 'from-agent' }}">
       <strong>{{ "You" if message.role == "user" else "Agent" }}</strong>
       <p>{{ message.content }}</p>
+      {% if message.proposal %}
+      <p><strong>{{ message.proposal.kind | replace("_", " ") | capitalize }} proposal</strong> · {{ message.status | capitalize }}</p>
+      {% if message.proposal.kind == "intake" %}
+      <ul>{% for task in message.proposal.data.tasks %}<li>{{ task.title }} · {{ task.minutes }} min · {{ task.kind }}</li>{% endfor %}</ul>
+      {% else %}<pre>{{ message.proposal.data | tojson(indent=2) }}</pre>{% endif %}
+      {% if message.status == "pending" %}
+      <form action="{{ url_for('review_planner_proposal', proposal_id=message.id) }}" method="post" data-json-action data-json-fields="approve" class="actions">
+        <button type="submit" name="approve" value="true">Accept proposal</button>
+        <button type="submit" name="approve" value="false">Reject proposal</button>
+      </form>
+      {% endif %}
+      {% endif %}
     </li>
     {% endfor %}
   </ol>
   <form id="chat-form" data-endpoint="{{ url_for(endpoint) }}">
     <label for="message">Message</label>
     <textarea id="message" rows="3" maxlength="2000" required></textarea>
-    <p class="muted">Preview only. Messages are not saved.</p>
+    <p class="muted">{% if shared_history %}Messages appear in the shared preview until it restarts. Don’t enter private information.{% else %}Preview only. Messages are not saved.{% endif %}</p>
     <button type="submit">Send message</button>
     <span id="chat-status" role="status"></span>
   </form>

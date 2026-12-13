@@ -4,7 +4,7 @@
   <section class="panel">
     <h2>Proposed topics</h2>
     {% for topic in topics %}
-    <p><strong>{{ topic.skill }}</strong> · Missing in {{ topic.matching_jobs }} jobs you care about.</p>
+    <p><strong>{{ topic.skill }}</strong> · Missing in {{ topic.missing_count }} jobs you care about.</p>
     {% else %}<p>No proposed topics.</p>{% endfor %}
   </section>
   <section class="panel">

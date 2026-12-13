@@ -7,9 +7,9 @@
   <ul class="stack">
     {% for source in sources %}
     <li>
-      <strong>{{ source.name }}</strong> · {{ source.type }}
+      <strong>{{ source.config.company or source.type | source_label }}</strong> · {{ source.type | source_label }}
       <span class="badge">{{ "On" if source.enabled else "Off" }}</span>
-      <span class="muted">{{ source.config.slug or source.config.url }}</span>
+      <span class="muted">{{ source.config.slug or source.config.url or source.config.query or "" }}</span>
       <button type="button" disabled>{{ "Turn off" if source.enabled else "Turn on" }}</button>
       <button type="button" disabled>Remove</button>
     </li>
@@ -19,8 +19,8 @@
 <section class="panel">
   <h2>Last search log</h2>
   {% if last_run %}
-  <p><time datetime="{{ last_run.date }}">{{ last_run.date }}</time> · {{ last_run.status | capitalize }}</p>
-  <p>{{ last_run.found_count }} jobs found · {{ last_run.scored_count }} scored</p>
+  <p><time datetime="{{ last_run.created_at.isoformat() }}">{{ last_run.created_at.date() }}</time> · {{ last_run.status | capitalize }}</p>
+  <p>{{ last_run.counts.get("fetched", 0) }} jobs found · {{ last_run.counts.get("scored", 0) }} scored · {{ last_run.counts.get("matched", 0) }} matched</p>
   {% else %}<p>No search runs.</p>{% endif %}
 </section>
 {% endblock %}

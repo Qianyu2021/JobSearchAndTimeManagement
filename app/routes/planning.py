@@ -1,15 +1,17 @@
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel, StrictBool
 
+from app import ui_fixtures as job_agent_data
+from app import ui_fixtures as job_reads
 from app import ui_fixtures as planner_reads
-from app.routes.common import CurrentUser, for_user, render
+from app import ui_fixtures as task_actions
+from app.routes.common import CurrentUser, for_user, preview_call, render, require_csrf
 from app.ui_fixtures import (
-    ADJUSTMENTS,
     DEMO_DATE,
-    JOBS,
     LEARNING_PLANS,
     STUDY_SESSIONS,
 )
@@ -61,11 +63,9 @@ def home(request: Request, user: CurrentUser):
 
 @router.get("/today", response_class=HTMLResponse)
 def today(request: Request, user: CurrentUser):
-    matches = sorted(
-        (row for row in for_user(JOBS, user.id) if row["status"] == "new"),
-        key=lambda row: row["score"],
-        reverse=True,
-    )[:3]
+    matches = [
+        row for row in job_reads.list_results(user.id) if row["status"] == "new"
+    ][:3]
     return render(
         request,
         user,
@@ -75,7 +75,9 @@ def today(request: Request, user: CurrentUser):
         study_labels=study_labels(user.id),
         matches=matches,
         suggestions=[
-            row for row in for_user(ADJUSTMENTS, user.id) if row["status"] == "pending"
+            row
+            for row in job_agent_data.get_job_agent_state(user.id)["adjustments"]
+            if row["status"] == "pending"
         ],
     )
 
@@ -100,3 +102,12 @@ def plan(
         selected_day=day,
         week=week,
     )
+
+
+class TaskCompletion(BaseModel):
+    done: StrictBool
+
+
+@router.patch("/api/tasks/{task_id}/completion", dependencies=[Depends(require_csrf)])
+def task_completion(task_id: int, payload: TaskCompletion, user: CurrentUser):
+    return preview_call(task_actions.set_task_done, user.id, task_id, done=payload.done)
