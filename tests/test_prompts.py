@@ -6,6 +6,27 @@ import pytest
 from app.prompts import PROMPTS, PromptOutputError
 
 EXAMPLES = {
+    "extract_resume": (
+        {"text": "Experience"},
+        {
+            "contact": {
+                "name": None,
+                "email": None,
+                "phone": None,
+                "location": None,
+                "links": [],
+            },
+            "summary": None,
+            "experience": [],
+            "projects": [],
+            "education": [],
+            "skills": [],
+            "certifications": [],
+            "years_experience": None,
+            "years_by_area": {},
+        },
+        {"years_experience": -2},
+    ),
     "careers_jobs": (
         {"page_text": "A new role", "url": "https://example.invalid"},
         {
