@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>Job sources</h2>
+  <p class="muted">Source editing and live search are not connected in this preview.</p>
+  <div class="actions"><button type="button" disabled>Add source</button><button type="button" disabled>Run search now</button></div>
+  <ul class="stack">
+    {% for source in sources %}
+    <li>
+      <strong>{{ source.name }}</strong> · {{ source.type }}
+      <span class="badge">{{ "On" if source.enabled else "Off" }}</span>
+      <span class="muted">{{ source.config.slug or source.config.url }}</span>
+      <button type="button" disabled>{{ "Turn off" if source.enabled else "Turn on" }}</button>
+      <button type="button" disabled>Remove</button>
+    </li>
+    {% else %}<li>No sample sources.</li>{% endfor %}
+  </ul>
+</section>
+<section class="panel">
+  <h2>Last search log</h2>
+  {% if last_run %}
+  <p><time datetime="{{ last_run.date }}">{{ last_run.date }}</time> · {{ last_run.status | capitalize }}</p>
+  <p>{{ last_run.found_count }} jobs found · {{ last_run.scored_count }} scored</p>
+  {% else %}<p>No search runs.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="muted">Upload, editing, and downloads are not connected in this preview.</p>
+<section class="panel">
+  <h2>Resume versions</h2>
+  <label>Upload resume <input type="file" accept=".pdf,.docx,.txt" disabled></label>
+  <ul class="stack">
+    {% for version in versions %}
+    {% set job = jobs.get(version.job_id) %}
+    <li>
+      <strong>{{ version.file_name }}</strong>
+      <span class="badge">{{ "Main resume" if version.is_main else "Tailored version" }}</span>
+      {% if job %}<p>{{ job.title }} @ {{ job.company }}</p>{% endif %}
+      <p>{{ version.structured_content.summary }}</p>
+      <div class="actions"><button type="button" disabled>Download Word</button><button type="button" disabled>Print to PDF</button></div>
+    </li>
+    {% else %}<li>No resume versions.</li>{% endfor %}
+  </ul>
+</section>
+<section class="panel">
+  <h2>General suggestions</h2>
+  {% for suggestion in suggestions %}
+  <h3>{{ suggestion.kind }}</h3>
+  <dl class="facts">
+    <div><dt>Before</dt><dd>{{ suggestion.before_text }}</dd></div>
+    <div><dt>After</dt><dd>{{ suggestion.after_text }}</dd></div>
+    <div><dt>Based on</dt><dd>{{ suggestion.basis }}</dd></div>
+  </dl>
+  <p class="muted">{{ suggestion.status | capitalize }}</p>
+  <div class="actions"><button type="button" disabled>Accept</button><button type="button" disabled>Edit</button><button type="button" disabled>Reject</button></div>
+  {% else %}<p>No sample suggestions.</p>{% endfor %}
+</section>
+{% endblock %}

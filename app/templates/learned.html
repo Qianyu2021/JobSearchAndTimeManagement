@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="muted">Review what each agent learned. Editing and undo are not connected in this preview.</p>
+<div class="columns">
+  <section class="panel">
+    <h2>Agent memories</h2>
+    <ul class="stack">
+      {% for memory in memories %}
+      <li><strong>{{ memory.agent | capitalize }} Agent:</strong> {{ memory.text }} <button type="button" disabled>Edit</button></li>
+      {% else %}<li>No saved memories.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Time estimates</h2>
+    <ul class="stack">
+      {% for row in estimates %}
+      <li>{{ row.kind }}: estimated {{ row.estimated_minutes }} min, took {{ row.actual_minutes }} min.</li>
+      {% else %}<li>No time estimates.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Source rankings</h2>
+    <ol class="stack">
+      {% for row in source_ranking %}
+      <li>{{ row.source.name }} · {{ row.jobs_liked }} liked of {{ row.jobs_found }} found <span class="badge">{{ row.health }}</span></li>
+      {% else %}<li>No source rankings.</li>{% endfor %}
+    </ol>
+  </section>
+  <section class="panel">
+    <h2>Completion patterns</h2>
+    <ul class="stack">
+      {% for row in patterns %}<li>{{ row.summary }}</li>
+      {% else %}<li>No completion patterns.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+<section class="panel">
+  <h2>Recent changes</h2>
+  <ul class="stack">
+    {% for entry in undoable %}
+    <li>{{ entry.action }} <button type="button" disabled>Undo</button></li>
+    {% else %}<li>No changes to undo.</li>{% endfor %}
+  </ul>
+  <a href="{{ url_for('settings') }}">See the activity log</a>
+</section>
+{% endblock %}

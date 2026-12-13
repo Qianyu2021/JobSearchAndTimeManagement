@@ -20,7 +20,25 @@ def get_current_user() -> DemoUser:
 
 
 CurrentUser = Annotated[DemoUser, Depends(get_current_user)]
-NAV = (("Search", (("jobs", "Jobs"), ("job_chat", "Job Agent chat"))),)
+NAV = (
+    ("Plan", (("today", "Today"), ("plan", "Plan"), ("planner_chat", "Planner chat"))),
+    (
+        "Search",
+        (
+            ("jobs", "Jobs"),
+            ("job_chat", "Job Agent chat"),
+            ("resume", "Resume"),
+            ("skills", "Skills"),
+            ("sources", "Sources"),
+            ("funding", "Funding"),
+        ),
+    ),
+    ("Workspace", (("settings", "Settings"), ("learned", "What I've learned"))),
+)
+
+
+def for_user(records: tuple[dict[str, Any], ...], user_id: int) -> list[dict[str, Any]]:
+    return [record for record in records if record["user_id"] == user_id]
 
 
 def posting_link(url: str | None) -> str | None:

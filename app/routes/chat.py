@@ -4,12 +4,22 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StringConstraints
 
-from app.routes.common import CurrentUser, render
-from app.ui_fixtures import ADJUSTMENTS, CHAT_MESSAGES, JOBS, MEMORIES
+from app.routes.common import CurrentUser, for_user, render
+from app.ui_fixtures import (
+    ADJUSTMENTS,
+    CHAT_MESSAGES,
+    JOBS,
+    LEARNING_PLANS,
+    MEMORIES,
+    SKILL_COUNTS,
+)
 
 router = APIRouter()
 
 JOB_REPLY = "This is a sample reply. Your message was not saved and no search was run."
+PLANNER_REPLY = (
+    "This is a sample reply. Your message was not saved and no plan was changed."
+)
 
 
 class ChatMessage(BaseModel):
@@ -51,3 +61,27 @@ def job_chat(request: Request, user: CurrentUser):
 @router.post("/api/job-agent/chat")
 def post_job_message(message: ChatMessage, user: CurrentUser) -> ChatReply:
     return ChatReply(reply=JOB_REPLY)
+
+
+@router.get("/planner/chat", response_class=HTMLResponse)
+def planner_chat(request: Request, user: CurrentUser):
+    return render(
+        request,
+        user,
+        "planner_chat.html",
+        "Planner chat",
+        description="Discuss your availability, to-dos, and study plans.",
+        endpoint="post_planner_message",
+        messages=[
+            row for row in for_user(CHAT_MESSAGES, user.id) if row["agent"] == "planner"
+        ],
+        topics=[row for row in for_user(SKILL_COUNTS, user.id) if row["suggested"]],
+        drafts=[
+            row for row in for_user(LEARNING_PLANS, user.id) if row["status"] == "draft"
+        ],
+    )
+
+
+@router.post("/api/planner/chat")
+def post_planner_message(message: ChatMessage, user: CurrentUser) -> ChatReply:
+    return ChatReply(reply=PLANNER_REPLY)

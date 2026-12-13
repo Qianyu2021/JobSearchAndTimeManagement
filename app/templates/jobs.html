@@ -2,7 +2,7 @@
 {% block content %}
 <p class="muted">Explore ranked sample matches. Filters work; job actions are not connected in this preview.</p>
 <form action="{{ url_for('jobs') }}" class="panel filters">
-  <label>Minimum score <input type="number" name="min_score" min="0" max="100" value="{{ min_score }}"></label>
+  <label>Minimum score <input type="number" name="min_score" min="0" max="100" value="{{ min_score }}" required></label>
   <label>Status
     <select name="status">
       <option value="">Any status</option>
