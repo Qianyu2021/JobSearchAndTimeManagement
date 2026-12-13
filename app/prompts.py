@@ -92,6 +92,25 @@ class ResumeExtraction(Output):
     years_by_area: dict[str, Annotated[float, Field(ge=0, le=100)]]
 
 
+class TailoringSuggestion(Output):
+    kind: Literal[
+        "rewrite",
+        "wording",
+        "surface_skill",
+        "reorder",
+        "summary",
+        "trim",
+        "missing",
+    ]
+    before: NonemptyText | None
+    after: NonemptyText | None
+    evidence: NonemptyText
+
+
+class ResumeTailoring(Output):
+    suggestions: Annotated[list[TailoringSuggestion], Field(max_length=15)]
+
+
 def validate(output: dict, schema: type[Output]) -> dict:
     try:
         return schema.model_validate_json(json.dumps(output)).model_dump(mode="json")
@@ -129,6 +148,10 @@ def check_score_job(output: dict, inputs: dict) -> dict:
 
 def check_extract_resume(output: dict, inputs: dict) -> dict:
     return validate(output, ResumeExtraction)
+
+
+def check_tailor_resume(output: dict, inputs: dict) -> dict:
+    return validate(output, ResumeTailoring)
 
 
 @dataclass(frozen=True)
@@ -189,5 +212,17 @@ PROMPTS = {
         ResumeExtraction,
         check_extract_resume,
         frozenset({"text"}),
+    ),
+    "tailor_resume": Prompt(
+        "Suggest only supported resume edits using the target role terms or liked-role terms. "
+        "For changes to existing text, quote whole existing lines as before and evidence. "
+        "For wording or rewrite, keep the same facts, words and figures (common aliases and "
+        "formatting changes are okay). A summary can reuse whole existing lines. "
+        "Surface a confirmed skill as a Skills line, not as experience at a new employer. "
+        "Reorder or trim existing lines verbatim. For a missing skill use the exact role term "
+        "as before and null as after; never put the missing skill into the resume.",
+        ResumeTailoring,
+        check_tailor_resume,
+        frozenset({"text", "skills", "statements", "terms"}),
     ),
 }
