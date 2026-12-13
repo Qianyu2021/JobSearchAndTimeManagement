@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     serpapi_key: SecretStr | None = None
     max_evaluations_per_run: PositiveInt = 50
     session_secret: SecretStr | None = None
+    session_cookie_secure: bool = True
 
 
 @lru_cache
