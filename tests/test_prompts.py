@@ -27,6 +27,11 @@ EXAMPLES = {
         },
         {"years_experience": -2},
     ),
+    "tailor_resume": (
+        {"text": "Experience", "skills": [], "statements": [], "terms": []},
+        {"suggestions": []},
+        {"suggestions": [{"kind": "invent", "after": "New fact"}]},
+    ),
     "careers_jobs": (
         {"page_text": "A new role", "url": "https://example.invalid"},
         {

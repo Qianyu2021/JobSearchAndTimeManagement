@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db import init_db, make_engine
 from app.models import Job, Profile, User
 from app.services import resume
+from app.services import resume_tailoring as tailoring
 from tests.fake_llm import FakeLLM
 
 TEXT = "Experience\nBuilt Python pipelines for 2M events.\nUsed JS on a dashboard.\n<script>x</script>"
@@ -44,6 +45,7 @@ def engine(monkeypatch):
     engine = make_engine("sqlite:///:memory:")
     init_db(engine)
     monkeypatch.setattr(resume, "get_engine", lambda: engine)
+    monkeypatch.setattr(tailoring, "get_engine", lambda: engine)
     with Session(engine) as session, session.begin():
         session.add_all(
             [
@@ -175,3 +177,137 @@ def test_rejects_invalid_uploads_without_calling_llm(engine):
         with pytest.raises(resume.ResumeError):
             resume.upload_resume(1, filename=file, content=content, llm=llm)
     assert not llm.calls
+
+
+def _suggest(kind, before, after, evidence):
+    return {"kind": kind, "before": before, "after": after, "evidence": evidence}
+
+
+def test_dishonest_model_edits_are_not_saved_or_downloaded(engine):
+    source = _upload()
+    before = "Built Python pipelines for 2M events."
+    llm = FakeLLM(
+        {
+            "tailor_resume": [
+                {
+                    "suggestions": [
+                        _suggest(
+                            "rewrite",
+                            before,
+                            "Built Rust pipelines for 2M events.",
+                            before,
+                        ),
+                        _suggest(
+                            "rewrite",
+                            before,
+                            "Built Python pipelines for 5M events.",
+                            before,
+                        ),
+                        _suggest(
+                            "rewrite",
+                            before,
+                            "Built Python pipelines for \u22122M events.",
+                            before,
+                        ),
+                        _suggest("surface_skill", None, "Skills: Go", "Go"),
+                        _suggest("summary", None, "Built Go pipelines.", before),
+                        _suggest("missing", "Go", "Skills: Go", "Go"),
+                        _suggest(
+                            "wording",
+                            "Used JS on a dashboard.",
+                            "Used JavaScript on a dashboard.",
+                            "Used JS on a dashboard.",
+                        ),
+                        _suggest(
+                            "surface_skill", None, "Skills: Kubernetes", "Kubernetes"
+                        ),
+                        _suggest("missing", "Go", None, "Go"),
+                    ]
+                }
+            ]
+        }
+    )
+    draft = tailoring.suggest_tailoring(1, llm=llm, job_id=1)
+    assert draft["rejected_count"] == 6
+    assert [row["kind"] for row in draft["suggestions"]] == [
+        "wording",
+        "surface_skill",
+        "missing",
+    ]
+    assert len(tailoring.list_suggestions(1, job_id=1)) == 3
+    wording, surface, missing = draft["suggestions"]
+    with pytest.raises(resume.ResumeError):
+        tailoring.resolve_suggestion(
+            1, wording["id"], action="edit", edited_text="Used Rust on a dashboard."
+        )
+    with pytest.raises(resume.ResumeError):
+        tailoring.resolve_suggestion(2, wording["id"], action="accept")
+    first = tailoring.resolve_suggestion(1, wording["id"], action="accept")
+    assert first["version"]["id"] != source["id"]
+    assert "JavaScript" in first["version"]["text"]
+    assert (
+        tailoring.resolve_suggestion(1, missing["id"], action="reject")["version"]
+        is None
+    )
+    final = tailoring.resolve_suggestion(
+        1, surface["id"], action="edit", edited_text="Skills: Kubernetes"
+    )
+    version = final["version"]
+    assert final["suggestion"]["status"] == "edited"
+    assert resume.get_resume(1)["id"] == source["id"]
+    assert "Kubernetes" not in resume.get_resume(1)["text"]
+    document = Document(BytesIO(tailoring.download_resume_docx(1, version["id"])))
+    assert "Skills: Kubernetes" in [p.text for p in document.paragraphs]
+    assert "Used JavaScript on a dashboard." in [p.text for p in document.paragraphs]
+    assert "&lt;script&gt;" in tailoring.render_resume_print_html(1, version["id"])
+    assert "<script>" not in tailoring.render_resume_print_html(1, version["id"])
+    with pytest.raises(resume.ResumeError):
+        tailoring.download_resume_docx(2, version["id"])
+    applied = tailoring.apply_to_main_resume(
+        1, version["id"], llm=FakeLLM({"extract_resume": [PARSED]})
+    )
+    assert applied["is_main"] and resume.get_resume(1)["id"] == applied["id"]
+    assert resume.get_resume(1, source["id"])["text"] == TEXT
+
+
+def test_general_advice_uses_liked_job_terms_and_returns_format_checks(engine):
+    _upload()
+    llm = FakeLLM({"tailor_resume": [{"suggestions": []}]})
+    result = tailoring.suggest_tailoring(1, llm=llm)
+    assert "Use a standalone Skills heading." in result["formatting_tips"]
+    assert "Go" in json.loads(llm.calls[0].messages[-1]["content"])["terms"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "before", "after", "evidence"),
+    [
+        (
+            "rewrite",
+            "Built Python pipelines for 2M events.",
+            "Developed Python pipelines for 2M events.",
+            "Built Python pipelines for 2M events.",
+        ),
+        ("summary", None, "Used JS on a dashboard.", "Used JS on a dashboard."),
+        (
+            "reorder",
+            "Built Python pipelines for 2M events.\nUsed JS on a dashboard.",
+            "Used JS on a dashboard.\nBuilt Python pipelines for 2M events.",
+            "Built Python pipelines for 2M events.\nUsed JS on a dashboard.",
+        ),
+        ("trim", "<script>x</script>", None, "<script>x</script>"),
+    ],
+)
+def test_supported_changes_can_be_accepted(engine, kind, before, after, evidence):
+    _upload()
+    llm = FakeLLM(
+        {"tailor_resume": [{"suggestions": [_suggest(kind, before, after, evidence)]}]}
+    )
+    draft = tailoring.suggest_tailoring(1, llm=llm, job_id=1)
+    assert draft["rejected_count"] == 0
+    accepted = tailoring.resolve_suggestion(
+        1, draft["suggestions"][0]["id"], action="accept"
+    )
+    if after is None:
+        assert before not in accepted["version"]["text"]
+    else:
+        assert after in accepted["version"]["text"]
