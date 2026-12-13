@@ -93,6 +93,7 @@ class Profile(UserOwned, Base):
     commitments: Mapped[dict] = mapped_column(JSON, default=dict)
     job_onboarding_status: Mapped[str] = mapped_column(default="not_started")
     planner_onboarding_status: Mapped[str] = mapped_column(default="not_started")
+    last_plan_date: Mapped[date | None]
 
 
 class Source(UserOwned, Base):
@@ -192,6 +193,8 @@ class ChatMessage(UserOwned, Base):
     agent: Mapped[str]
     role: Mapped[str]
     content: Mapped[str] = mapped_column(Text)
+    proposal: Mapped[dict | None] = mapped_column(JSON)
+    proposal_status: Mapped[str | None]
 
 
 class FundedCompany(UserOwned, Base):
