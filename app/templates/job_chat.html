@@ -1,5 +1,38 @@
 {% extends "chat.html" %}
 {% block chat_details %}
+{% if onboarding %}
+<section class="panel">
+  <h2>Onboarding</h2>
+  {% if onboarding.status == "not_started" %}
+  <form action="{{ url_for('start_job_onboarding') }}" method="post" data-json-action>
+    <button type="submit">Start sample interview</button>
+  </form>
+  {% elif onboarding.fields %}
+  <form action="{{ url_for('answer_job_onboarding') }}" method="post" data-json-action>
+    <label>{{ onboarding.question }} <input name="message" required maxlength="2000"></label>
+    <button type="submit">Submit answer</button>
+  </form>
+  {% elif onboarding.status == "resume" %}
+  <form action="{{ url_for('choose_onboarding_resume') }}" method="post" data-json-action data-json-fields="resume_id">
+    <label>{{ onboarding.question }}
+      <select name="resume_id">
+        <option value="null">Skip</option>
+        {% for item in resumes %}<option value="{{ item.id }}">{{ item.filename or ("Resume version " ~ item.id) }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Continue</button>
+  </form>
+  {% elif onboarding.status == "confirmation" %}
+  <p>{{ onboarding.question }}</p>
+  <p>Target titles: {{ onboarding.draft.target_titles | join(", ") }}</p>
+  <p>Resume: {{ onboarding.draft.resume_id or "Skipped" }}</p>
+  <form action="{{ url_for('confirm_job_onboarding') }}" method="post" data-json-action data-json-fields="approve">
+    <button type="submit" name="approve" value="true">Confirm settings</button>
+    <button type="submit" name="approve" value="false">Start over</button>
+  </form>
+  {% else %}<p>Sample onboarding complete.</p>{% endif %}
+</section>
+{% endif %}
 <section class="panel">
   <h2>Search summary</h2>
   <ol class="stack">
@@ -8,7 +41,7 @@
     <li>
       {% if link %}<a href="{{ link }}">{{ job.title }} @ {{ job.company }}</a>
       {% else %}{{ job.title }} @ {{ job.company }}{% endif %}
-      · {{ job.years_required }}
+      · {{ job.years_required or "Not stated" }}
       <p>{{ job.why_picked }}</p>
     </li>
     {% endfor %}
@@ -20,19 +53,33 @@
     <h2>Memories</h2>
     <ul class="stack">
       {% for memory in memories %}
-      <li>{{ memory.text }} <button type="button" disabled>Edit</button> <button type="button" disabled>Delete</button></li>
+      <li>
+        <form action="{{ url_for('edit_job_memory', memory_id=memory.id) }}" method="post" data-json-action data-method="PATCH">
+          <label>Memory <input name="text" value="{{ memory.text }}" required maxlength="1000"></label>
+          <button type="submit">Edit</button>
+        </form>
+        <p>{{ memory.text }}{% if memory.origin %} · {{ memory.origin }}{% endif %}</p>
+        <form action="{{ url_for('delete_job_memory', memory_id=memory.id) }}" method="post" data-json-action data-method="DELETE">
+          <button type="submit">Delete</button>
+        </form>
+      </li>
       {% else %}<li>No saved memories.</li>{% endfor %}
     </ul>
-    <p class="muted">Memory editing is not connected in this preview.</p>
   </section>
   <section class="panel">
     <h2>Proposed changes</h2>
     {% for change in adjustments %}
-    <p><strong>{{ change.status | capitalize }}:</strong> Add “{{ change.proposed_value }}” to excluded titles.</p>
+    <p><strong>{{ change.status | capitalize }}:</strong>
+      {% for field, values in change.changes.items() %}{{ field | replace("_", " ") | capitalize }}: {{ values | join(", ") if values is sequence and values is not string else values }}{% endfor %}
+    </p>
     <p>{{ change.reason }}</p>
-    <div class="actions"><button type="button" disabled>Accept</button><button type="button" disabled>Reject</button></div>
+    {% if change.status == "pending" %}
+    <form action="{{ url_for('review_job_adjustment', adjustment_id=change.id) }}" method="post" data-json-action data-json-fields="approve" class="actions">
+      <button type="submit" name="approve" value="true">Accept</button>
+      <button type="submit" name="approve" value="false">Reject</button>
+    </form>
+    {% endif %}
     {% else %}<p>No proposed changes.</p>{% endfor %}
-    <p class="muted">Approvals are not connected in this preview.</p>
   </section>
 </div>
 {% endblock %}

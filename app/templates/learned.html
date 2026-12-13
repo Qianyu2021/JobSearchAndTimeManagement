@@ -22,7 +22,7 @@
     <h2>Source rankings</h2>
     <ol class="stack">
       {% for row in source_ranking %}
-      <li>{{ row.source.name }} · {{ row.jobs_liked }} liked of {{ row.jobs_found }} found <span class="badge">{{ row.health }}</span></li>
+      <li>{{ row.source.config.company or row.source.type | source_label }} · {{ row.liked }} liked of {{ row.jobs_found }} found <span class="badge">{{ row.health_status | capitalize }}</span></li>
       {% else %}<li>No source rankings.</li>{% endfor %}
     </ol>
   </section>
@@ -38,7 +38,7 @@
   <h2>Recent changes</h2>
   <ul class="stack">
     {% for entry in undoable %}
-    <li>{{ entry.action }} <button type="button" disabled>Undo</button></li>
+    <li>{{ entry.event }} <button type="button" disabled>Undo</button></li>
     {% else %}<li>No changes to undo.</li>{% endfor %}
   </ul>
   <a href="{{ url_for('settings') }}">See the activity log</a>

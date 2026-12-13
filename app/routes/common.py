@@ -1,11 +1,12 @@
 from pathlib import Path
+from secrets import compare_digest
 from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlsplit
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
-from app.ui_fixtures import DEMO_USER
+from app.ui_fixtures import DEMO_USER, PreviewConflict, PreviewError
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
 
@@ -20,6 +21,15 @@ def get_current_user() -> DemoUser:
 
 
 CurrentUser = Annotated[DemoUser, Depends(get_current_user)]
+SOURCE_LABELS = {
+    "ashby": "Ashby",
+    "greenhouse": "Greenhouse",
+    "lever": "Lever",
+    "rss": "RSS",
+    "serpapi": "Google Jobs",
+    "careers_page": "Careers page",
+    "funding": "Funding",
+}
 NAV = (
     ("Plan", (("today", "Today"), ("plan", "Plan"), ("planner_chat", "Planner chat"))),
     (
@@ -58,6 +68,34 @@ def posting_link(url: str | None) -> str | None:
 
 
 templates.env.filters["external_link"] = posting_link
+templates.env.filters["source_label"] = lambda source: SOURCE_LABELS.get(
+    source, source or ""
+)
+
+
+def require_csrf(request: Request) -> None:
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if request.headers.get("sec-fetch-site") == "cross-site" or (
+        origin is not None and origin != expected_origin
+    ):
+        raise HTTPException(403, "Cross-origin write denied")
+    # Step 10 sets this from the signed session and requires it for authenticated writes.
+    expected_token = getattr(request.state, "csrf_token", None)
+    token = request.headers.get("x-csrf-token", "")
+    if expected_token is not None and not compare_digest(
+        token.encode(), expected_token.encode()
+    ):
+        raise HTTPException(403, "Missing or invalid CSRF token")
+
+
+def preview_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except PreviewConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except PreviewError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 def render(request: Request, user: DemoUser, template: str, title: str, **context: Any):
@@ -65,6 +103,7 @@ def render(request: Request, user: DemoUser, template: str, title: str, **contex
         "nav": NAV,
         "current_page": request.scope["route"].name,
         "title": title,
+        "csrf_token": getattr(request.state, "csrf_token", ""),
         "user": user,
     }
     return templates.TemplateResponse(request, template, {**shared, **context})

@@ -2,7 +2,7 @@
 {% block content %}
 <section class="panel">
   <h2>Missing skills</h2>
-  <p class="muted">Market demand counts all matching jobs. Skill preferences are not connected in this preview.</p>
+  <p class="muted">Market demand counts all {{ matching_job_count }} matching jobs. Missing-skill counts use the {{ cared_job_count }} jobs you care about.</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th scope="col">Skill</th><th scope="col">Jobs you care about</th><th scope="col">Weighted count</th><th scope="col">Market demand</th><th scope="col">Actions</th></tr></thead>
@@ -10,13 +10,29 @@
         {% for item in skills %}
         <tr>
           <th scope="row">{{ item.skill }} {% if item.suggested %}<span class="badge accent">Suggested</span>{% endif %}</th>
-          <td>{{ item.matching_jobs }}</td><td>{{ item.weighted_count }}</td><td>{{ item.market_count }}</td>
-          <td><button type="button" disabled>I have it</button> <button type="button" disabled>Ignore</button></td>
+          <td>{{ item.missing_count }}{% if item.known %} · Known{% endif %}</td><td>{{ item.weighted_count }}</td><td>{{ item.market_count }}</td>
+          <td>
+            <form action="{{ url_for('skill_preference') }}" method="post" data-json-action data-method="PATCH">
+              <input type="hidden" name="skill" value="{{ item.skill }}">
+              <button type="submit" name="preference" value="have" {% if item.known %}disabled{% endif %}>I have it</button>
+              <button type="submit" name="preference" value="ignore">Ignore</button>
+            </form>
+          </td>
         </tr>
         {% else %}<tr><td colspan="5">No sample skill gaps.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
+  {% if preferences %}
+  <h3>Saved preferences</h3>
+  {% for pref in preferences %}
+  <form action="{{ url_for('skill_preference') }}" method="post" data-json-action data-method="PATCH" data-json-fields="preference">
+    <input type="hidden" name="skill" value="{{ pref.skill }}">
+    {{ pref.skill }} · {{ "I have it" if pref.preference == "have" else "Ignored" }}
+    <button type="submit" name="preference" value="null">Clear preference</button>
+  </form>
+  {% endfor %}
+  {% endif %}
 </section>
 <section class="panel">
   <h2>Approved learning plans</h2>

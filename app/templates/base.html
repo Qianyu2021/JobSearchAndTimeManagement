@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{{ title }} | JobPilot</title>
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <script defer src="{{ url_for('static', path='actions.js') }}"></script>
   {% block scripts %}{% endblock %}
 </head>
 <body>
@@ -29,6 +31,7 @@
         <p class="eyebrow">Sample workspace</p>
         <h1>{{ title }}</h1>
         {% if description %}<p class="muted">{{ description }}</p>{% endif %}
+        <p id="action-status" role="status"></p>
       </header>
       {% block content %}{% endblock %}
     </main>

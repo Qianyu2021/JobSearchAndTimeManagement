@@ -1,33 +1,75 @@
 {% extends "base.html" %}
 {% block content %}
-<p class="muted">Upload, editing, and downloads are not connected in this preview.</p>
+<p class="muted">This is a shared preview. Uploads are validated and discarded. Use sample text when editing suggestions.</p>
+<section class="panel">
+  <h2>Upload resume</h2>
+  <form action="{{ url_for('resume_upload') }}" method="post" enctype="multipart/form-data" data-upload-action>
+    <label>Resume file <input name="file" type="file" accept=".pdf,.docx,.txt"></label>
+    <label>Or paste your resume <textarea name="pasted_text" rows="3" maxlength="50000"></textarea></label>
+    <p class="muted">PDF, DOCX, or UTF-8 TXT. Limit: 5 MiB per file.</p>
+    <button type="submit">Validate upload</button>
+  </form>
+</section>
 <section class="panel">
   <h2>Resume versions</h2>
-  <label>Upload resume <input type="file" accept=".pdf,.docx,.txt" disabled></label>
+  {% if active_resume %}
+  <p>{{ active_resume.structured_content.summary }}</p>
+  <p class="muted">{% if active_resume.years_experience is not none %}{{ active_resume.years_experience }} years of experience.{% endif %}
+    {% for area, years in active_resume.years_by_area.items() %}{{ area }}: {{ years }} years{% if not loop.last %}; {% endif %}{% endfor %}
+  </p>
+  {% endif %}
   <ul class="stack">
     {% for version in versions %}
-    {% set job = jobs.get(version.job_id) %}
+    {% set version_job = jobs.get(version.job_id) %}
     <li>
-      <strong>{{ version.file_name }}</strong>
-      <span class="badge">{{ "Main resume" if version.is_main else "Tailored version" }}</span>
-      {% if job %}<p>{{ job.title }} @ {{ job.company }}</p>{% endif %}
-      <p>{{ version.structured_content.summary }}</p>
-      <div class="actions"><button type="button" disabled>Download Word</button><button type="button" disabled>Print to PDF</button></div>
+      <strong>{{ version.filename or ("Resume version " ~ version.id) }}</strong>
+      <span class="badge">{{ "Main resume" if version.is_main else ("Tailored version" if version.job_id else "Saved version") }}</span>
+      {% if version.is_active %}<span class="badge accent">Active</span>{% endif %}
+      {% if version_job %}<p>{{ version_job.title }} @ {{ version_job.company }}</p>{% endif %}
+      <time class="muted" datetime="{{ version.created_at }}">{{ version.created_at[:10] }}</time>
+      <div class="actions">
+        <a href="{{ url_for('download_resume', resume_id=version.id) }}">Download Word</a>
+        <a href="{{ url_for('print_resume', resume_id=version.id) }}">Print to PDF</a>
+        {% if not version.is_active %}
+        <form action="{{ url_for('resume_selection') }}" method="post" data-json-action data-method="PATCH" data-json-fields="resume_id">
+          <button type="submit" name="resume_id" value="{{ version.id }}">Use for matching</button>
+        </form>
+        {% endif %}
+        {% if not version.is_main %}
+        <form action="{{ url_for('apply_to_main', resume_id=version.id) }}" method="post" data-json-action>
+          <button type="submit">Apply to main resume</button>
+        </form>
+        {% endif %}
+      </div>
     </li>
     {% else %}<li>No resume versions.</li>{% endfor %}
   </ul>
 </section>
 <section class="panel">
-  <h2>General suggestions</h2>
+  <h2>{% if job %}Tailoring for {{ job.title }} @ {{ job.company }}{% else %}General suggestions{% endif %}</h2>
+  {% if job %}<p><a href="{{ url_for('resume') }}">See general suggestions</a></p>{% endif %}
+  <form action="{{ url_for('create_tailoring') }}" method="post" data-json-action data-json-fields="job_id" data-success="Sample suggestions ready.">
+    {% if job %}<input type="hidden" name="job_id" value="{{ job.id }}">{% endif %}
+    <button type="submit" {% if not active_resume %}disabled{% endif %}>Get suggestions</button>
+  </form>
   {% for suggestion in suggestions %}
-  <h3>{{ suggestion.kind }}</h3>
+  <h3>{{ "Surface a hidden skill" if suggestion.kind == "hidden_skill" else suggestion.kind | replace("_", " ") | capitalize }}</h3>
   <dl class="facts">
-    <div><dt>Before</dt><dd>{{ suggestion.before_text }}</dd></div>
-    <div><dt>After</dt><dd>{{ suggestion.after_text }}</dd></div>
-    <div><dt>Based on</dt><dd>{{ suggestion.basis }}</dd></div>
+    <div><dt>Before</dt><dd>{{ suggestion.before or "None" }}</dd></div>
+    <div><dt>After</dt><dd>{{ suggestion.after or "None" }}</dd></div>
+    <div><dt>Based on</dt><dd>{{ suggestion.evidence }}</dd></div>
   </dl>
   <p class="muted">{{ suggestion.status | capitalize }}</p>
-  <div class="actions"><button type="button" disabled>Accept</button><button type="button" disabled>Edit</button><button type="button" disabled>Reject</button></div>
+  {% if suggestion.status == "pending" %}
+  <form action="{{ url_for('review_suggestion', suggestion_id=suggestion.id) }}" method="post" data-json-action>
+    <label>Revised text <input name="edited_text" maxlength="2000" placeholder="For Edit only"></label>
+    <div class="actions">
+      <button type="submit" name="action" value="accept">Accept</button>
+      <button type="submit" name="action" value="edit">Edit</button>
+      <button type="submit" name="action" value="reject">Reject</button>
+    </div>
+  </form>
+  {% endif %}
   {% else %}<p>No sample suggestions.</p>{% endfor %}
 </section>
 {% endblock %}

@@ -13,6 +13,31 @@ function appendMessage(role, text) {
   body.textContent = text;
   item.append(speaker, body);
   log.append(item);
+  return item;
+}
+
+function appendMatches(item, matches) {
+  const list = document.createElement("ul");
+  for (const job of matches) {
+    const row = document.createElement("li");
+    const title = `${job.title} @ ${job.company}`;
+    try {
+      const url = new URL(job.url);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.textContent = title;
+      row.append(link);
+    } catch {
+      row.append(title);
+    }
+    row.append(` · ${job.years_required || "Not stated"} · ${job.score}/100`);
+    const reason = document.createElement("p");
+    reason.textContent = job.why_picked || "";
+    row.append(reason);
+    list.append(row);
+  }
+  item.append(list);
 }
 
 form.addEventListener("submit", async (event) => {
@@ -28,13 +53,18 @@ form.addEventListener("submit", async (event) => {
   try {
     const response = await fetch(form.dataset.endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: writeHeaders(true),
       body: JSON.stringify({ message }),
     });
     if (!response.ok) throw new Error("Chat failed");
-    const { reply } = await response.json();
+    const result = await response.json();
+    if (["onboarding", "settings", "feedback"].includes(result.intent)) {
+      location.reload();
+      return;
+    }
     appendMessage("You", message);
-    appendMessage("Agent", reply);
+    const item = appendMessage("Agent", result.message?.content ?? result.reply);
+    if (result.search?.top_matches?.length) appendMatches(item, result.search.top_matches);
     if (input.value.trim() === message) input.value = "";
     status.textContent = "";
   } catch {

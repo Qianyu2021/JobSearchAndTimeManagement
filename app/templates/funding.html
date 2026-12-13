@@ -7,7 +7,7 @@
   <p>{{ company.round }} · {{ company.amount }} · {{ company.industry }}</p>
   {% set link = company.careers_url | external_link %}
   {% if link %}<p><a href="{{ link }}">Careers at {{ company.company }}</a></p>{% endif %}
-  {% if company.source %}<p class="muted">Detected board: {{ company.source.type }}</p>{% endif %}
+  {% if company.board_type %}<p class="muted">Detected board: {{ company.board_type | source_label }}</p>{% endif %}
   <h4>Open roles</h4>
   <ul>
     {% for job in company.jobs %}

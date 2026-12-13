@@ -1,8 +1,14 @@
+{% macro task_checkbox(item) %}
+<label class="task">
+  <input type="checkbox" autocomplete="off" data-task-action="{{ url_for('task_completion', task_id=item.id) }}"{% if item.done %} checked{% endif %}>
+  <span>{{ item.title }}</span>
+</label>
+{% endmacro %}
 {% macro day_timeline(day_label, timezone, timeline, unscheduled, study_labels) %}
 <section class="panel">
   <h2>Day timeline</h2>
   <p class="muted">{{ day_label }}{% if timezone %} · {{ timezone }}{% endif %}</p>
-  {% if timeline %}<p class="muted">Checkboxes reset when you reload.</p>{% endif %}
+  {% if timeline %}<p class="muted">Checkboxes update the shared preview until it restarts.</p>{% endif %}
   <ol class="timeline">
     {% for item in timeline %}
     <li class="timeline-item{% if item.kind == 'commitment' %} commitment{% endif %}">
@@ -11,10 +17,7 @@
       <div><strong>Reserved time</strong><p class="muted">Commitment</p></div>
       {% else %}
       <div>
-        <label class="task">
-          <input type="checkbox" autocomplete="off"{% if item.done %} checked{% endif %}>
-          <span>{{ item.title }}</span>
-        </label>
+        {{ task_checkbox(item) }}
         <p class="muted">
           {{ item.estimated_minutes }} min{% if item.study_session_id in study_labels %} · {{ study_labels[item.study_session_id] }}{% endif %}
           {% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}
@@ -29,7 +32,7 @@
   <h2>Unscheduled tasks</h2>
   <ul class="stack">
     {% for item in unscheduled %}
-    <li>{{ item.title }} · {{ item.estimated_minutes }} min{% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}</li>
+    <li>{{ task_checkbox(item) }} {{ item.estimated_minutes }} min{% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}</li>
     {% else %}<li>No unscheduled tasks.</li>{% endfor %}
   </ul>
 </section>
