@@ -148,6 +148,6 @@ PROMPTS = {
         "is explicitly offered or refused, and null for unreported years, salary or remote status.",
         JobScore,
         check_score_job,
-        frozenset({"job", "profile"}),
+        frozenset({"job", "profile", "resume", "memories"}),
     ),
 }

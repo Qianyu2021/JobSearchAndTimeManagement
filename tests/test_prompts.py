@@ -43,6 +43,7 @@ EXAMPLES = {
         {
             "job": {"title": "Engineer"},
             "profile": {},
+            "resume": None,
             "memories": ["Prefers small teams"],
         },
         {
@@ -71,6 +72,16 @@ def test_each_prompt_accepts_good_output_and_rejects_bad_output(name):
     assert prompt.check(good, inputs) == good
     with pytest.raises(PromptOutputError):
         prompt.check(bad, inputs)
+
+
+@pytest.mark.parametrize("missing", ["resume", "memories"])
+def test_score_requires_explicit_resume_and_memories(missing):
+    inputs = {"job": {}, "profile": {}, "resume": None, "memories": []}
+    prompt = PROMPTS["score_job"]
+    assert json.loads(prompt.messages(inputs)[1]["content"]) == inputs
+    del inputs[missing]
+    with pytest.raises(ValueError, match=f"Missing prompt inputs: {missing}"):
+        prompt.messages(inputs)
 
 
 @pytest.mark.parametrize(
