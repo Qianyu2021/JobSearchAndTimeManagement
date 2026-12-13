@@ -65,6 +65,33 @@ class JobScore(Output):
     sponsorship: Literal["offered", "not_offered", "unknown"]
 
 
+class ResumeContact(Output):
+    name: str | None
+    email: str | None
+    phone: str | None
+    location: str | None
+    links: list[str]
+
+
+class ResumeEntry(Output):
+    title: NonemptyText
+    organization: str | None
+    dates: str | None
+    bullets: list[str]
+
+
+class ResumeExtraction(Output):
+    contact: ResumeContact
+    summary: str | None
+    experience: list[ResumeEntry]
+    projects: list[ResumeEntry]
+    education: list[ResumeEntry]
+    skills: list[NonemptyText]
+    certifications: list[NonemptyText]
+    years_experience: Annotated[float, Field(ge=0, le=100)] | None
+    years_by_area: dict[str, Annotated[float, Field(ge=0, le=100)]]
+
+
 def validate(output: dict, schema: type[Output]) -> dict:
     try:
         return schema.model_validate_json(json.dumps(output)).model_dump(mode="json")
@@ -98,6 +125,10 @@ def check_funding_news(output: dict, inputs: dict) -> dict:
 
 def check_score_job(output: dict, inputs: dict) -> dict:
     return validate(output, JobScore)
+
+
+def check_extract_resume(output: dict, inputs: dict) -> dict:
+    return validate(output, ResumeExtraction)
 
 
 @dataclass(frozen=True)
@@ -149,5 +180,14 @@ PROMPTS = {
         JobScore,
         check_score_job,
         frozenset({"job", "profile", "resume", "memories"}),
+    ),
+    "extract_resume": Prompt(
+        "Extract contact, summary, experience, projects, education, skills and certificates "
+        "from the supplied resume, without inventing any details. Keep bullets verbatim. "
+        "Estimate years only from dated entries, without double-counting overlaps. "
+        "Use null or an empty collection when the evidence is missing.",
+        ResumeExtraction,
+        check_extract_resume,
+        frozenset({"text"}),
     ),
 }
