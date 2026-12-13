@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block scripts %}<script defer src="{{ url_for('static', path='chat.js') }}"></script>{% endblock %}
+{% block content %}
+<section class="panel chat" aria-label="Conversation">
+  <ol id="messages" class="messages" role="log" aria-label="Messages">
+    {% for message in messages %}
+    <li class="message {{ 'from-user' if message.role == 'user' else 'from-agent' }}">
+      <strong>{{ "You" if message.role == "user" else "Agent" }}</strong>
+      <p>{{ message.content }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  <form id="chat-form" data-endpoint="{{ url_for(endpoint) }}">
+    <label for="message">Message</label>
+    <textarea id="message" rows="3" maxlength="2000" required></textarea>
+    <p class="muted">Preview only. Messages are not saved.</p>
+    <button type="submit">Send message</button>
+    <span id="chat-status" role="status"></span>
+  </form>
+</section>
+{% block chat_details %}{% endblock %}
+{% endblock %}

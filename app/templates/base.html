@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | JobPilot</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <p class="brand">JobPilot</p>
+      <nav aria-label="Main navigation">
+        {% for group, pages in nav %}
+        <p class="eyebrow">{{ group }}</p>
+        <ul>
+          {% for route, label in pages %}
+          <li><a href="{{ url_for(route) }}"{% if current_page == route %} aria-current="page"{% endif %}>{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+      </nav>
+      <p class="sidebar-account">{{ user.display_name }}</p>
+    </aside>
+    <main id="main" tabindex="-1">
+      <header class="page-header">
+        <p class="eyebrow">Sample workspace</p>
+        <h1>{{ title }}</h1>
+        {% if description %}<p class="muted">{{ description }}</p>{% endif %}
+      </header>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

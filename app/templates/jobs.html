@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="muted">Explore ranked sample matches. Filters work; job actions are not connected in this preview.</p>
+<form action="{{ url_for('jobs') }}" class="panel filters">
+  <label>Minimum score <input type="number" name="min_score" min="0" max="100" value="{{ min_score }}"></label>
+  <label>Status
+    <select name="status">
+      <option value="">Any status</option>
+      {% for option in statuses %}
+      <option value="{{ option }}"{% if status == option %} selected{% endif %}>{{ option | capitalize }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Source
+    <select name="source">
+      <option value="">Any source</option>
+      {% for option in sources %}
+      <option{% if source == option %} selected{% endif %}>{{ option }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Apply filters</button>
+  <a href="{{ url_for('jobs') }}">Clear</a>
+</form>
+<h2>{{ jobs | length }} {{ "match" if jobs | length == 1 else "matches" }}</h2>
+{% for job in jobs %}
+{% set link = job.url | external_link %}
+{% set match = resume_matches.get(job.id) %}
+<article class="panel job" id="job-{{ job.id }}" aria-labelledby="job-title-{{ job.id }}">
+  <div class="split">
+    <div>
+      <div class="badges">
+        {% if job.target_company %}<span class="badge accent">Target company</span>{% endif %}
+        {% if job.funding_badge %}<span class="badge accent">{{ job.funding_badge }}</span>{% endif %}
+        {% if job.posted_date %}<span class="badge">Posted <time datetime="{{ job.posted_date }}">{{ job.posted_date }}</time></span>{% endif %}
+      </div>
+      <h3 id="job-title-{{ job.id }}">
+        {% if link %}<a href="{{ link }}">{{ job.title }} @ {{ job.company }}</a>
+        {% else %}{{ job.title }} @ {{ job.company }}{% endif %}
+      </h3>
+      <p class="muted">{{ job.location }} · {{ job.remote }} · {{ job.source_type }}</p>
+    </div>
+    <p class="score"><strong>{{ job.score }}</strong><span> / 100</span></p>
+  </div>
+  <p class="posting">Posting: {% if link %}<a href="{{ link }}">{{ link }}</a>{% else %}Unavailable{% endif %}</p>
+  <h4>Why I picked it</h4>
+  <p>{{ job.why_picked }}</p>
+  <dl class="facts">
+    <div><dt>Experience required</dt><dd>{{ job.years_required }}</dd>
+      {% if job.experience_gap %}<dd class="flag">{{ job.experience_gap }}</dd>{% endif %}
+    </div>
+    <div><dt>Sponsorship</dt><dd>{{ job.sponsorship }}</dd></div>
+    <div><dt>Salary</dt><dd>{{ job.salary }}</dd></div>
+    <div><dt>Missing skills</dt><dd>{{ job.missing_skills | join(", ") or "None" }}</dd></div>
+  </dl>
+  <section class="inset">
+    <h4>Resume match{% if match %} · {{ match.match_pct }}%{% endif %}</h4>
+    {% if match %}
+    <dl class="facts">
+      <div><dt>Covered</dt><dd>{{ match.covered | join(", ") or "None" }}</dd></div>
+      <div><dt>Hidden</dt><dd>{{ match.hidden | join(", ") or "None" }}</dd></div>
+      <div><dt>Missing</dt><dd>{{ match.missing | join(", ") or "None" }}</dd></div>
+    </dl>
+    {% else %}<p>No match available.</p>{% endif %}
+    <button type="button" disabled>Tailor resume</button>
+  </section>
+  <div class="actions">
+    <button type="button" disabled>Like</button>
+    <button type="button" disabled>Dislike</button>
+    <label>Feedback reason <input disabled placeholder="Optional"></label>
+    <label>Status
+      <select disabled>
+        {% for option in statuses %}
+        <option{% if job.status == option %} selected{% endif %}>{{ option | capitalize }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="button" disabled>Add apply task</button>
+  </div>
+</article>
+{% else %}
+<p class="panel">No sample jobs match these filters.</p>
+{% endfor %}
+{% endblock %}
