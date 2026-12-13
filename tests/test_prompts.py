@@ -6,6 +6,20 @@ import pytest
 from app.prompts import PROMPTS, PromptOutputError
 
 EXAMPLES = {
+    "job_onboarding": (
+        {
+            "answer": "weekly",
+            "fields": ["search_frequency_hours"],
+            "question": "How often?",
+        },
+        {"changes": {"search_frequency_hours": 168}},
+        {"changes": {"target_titles": []}},
+    ),
+    "job_feedback": (
+        {"job": {}, "feedback": "dislike", "reason": None, "profile": {}},
+        {"memory": "May dislike agency roles", "changes": {}, "reason": None},
+        {"memory": " ", "changes": {}, "reason": None},
+    ),
     "careers_jobs": (
         {"page_text": "A new role", "url": "https://example.invalid"},
         {

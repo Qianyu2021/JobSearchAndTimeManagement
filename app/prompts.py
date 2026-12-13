@@ -65,6 +65,33 @@ class JobScore(Output):
     sponsorship: Literal["offered", "not_offered", "unknown"]
 
 
+class JobRequirements(Output):
+    search_frequency_hours: Literal[12, 24, 48, 168] | None = None
+    target_titles: list[NonemptyText] = Field(default_factory=list)
+    include_keywords: list[NonemptyText] = Field(default_factory=list)
+    locations: list[NonemptyText] = Field(default_factory=list)
+    remote_preference: Literal["remote", "hybrid", "onsite", "any"] | None = None
+    visa_sponsorship: bool = False
+    visa_type: NonemptyText | None = None
+    min_salary: Annotated[int, Field(ge=0)] | None = None
+    seniority: NonemptyText | None = None
+    target_companies: list[NonemptyText] = Field(default_factory=list)
+    excluded_companies: list[NonemptyText] = Field(default_factory=list)
+    excluded_titles: list[NonemptyText] = Field(default_factory=list)
+    exclude_keywords: list[NonemptyText] = Field(default_factory=list)
+    extra_requirements: NonemptyText | None = None
+
+
+class JobOnboarding(Output):
+    changes: JobRequirements
+
+
+class JobFeedback(Output):
+    memory: NonemptyText
+    changes: JobRequirements
+    reason: NonemptyText | None
+
+
 def validate(output: dict, schema: type[Output]) -> dict:
     try:
         return schema.model_validate_json(json.dumps(output)).model_dump(mode="json")
@@ -98,6 +125,25 @@ def check_funding_news(output: dict, inputs: dict) -> dict:
 
 def check_score_job(output: dict, inputs: dict) -> dict:
     return validate(output, JobScore)
+
+
+def check_job_changes(output: dict, schema: type[Output]) -> dict:
+    checked = validate(output, schema)
+    checked["changes"] = {key: checked["changes"][key] for key in output["changes"]}
+    return checked
+
+
+def check_job_onboarding(output: dict, inputs: dict) -> dict:
+    checked = check_job_changes(output, JobOnboarding)
+    if checked["changes"].keys() != set(inputs["fields"]):
+        raise PromptOutputError(
+            "Return only the fields for the current interview topic"
+        )
+    return checked
+
+
+def check_job_feedback(output: dict, inputs: dict) -> dict:
+    return check_job_changes(output, JobFeedback)
 
 
 @dataclass(frozen=True)
@@ -149,5 +195,22 @@ PROMPTS = {
         JobScore,
         check_score_job,
         frozenset({"job", "profile", "resume", "memories"}),
+    ),
+    "job_onboarding": Prompt(
+        "Extract the answer to the current interview topic. Return every listed field, "
+        "no others, and use empty lists or null for unspecified preferences. "
+        "Use null for on-demand search. Do not infer requirements not stated.",
+        JobOnboarding,
+        check_job_onboarding,
+        frozenset({"answer", "fields", "question"}),
+    ),
+    "job_feedback": Prompt(
+        "Write one short preference memory from the job feedback. If no reason was given, "
+        "identify it as an inference, not a confirmed general preference. "
+        "Propose only well-supported settings changes; use {} when none apply. "
+        "List settings are full replacement lists, so preserve unrelated existing values.",
+        JobFeedback,
+        check_job_feedback,
+        frozenset({"job", "feedback", "reason", "profile"}),
     ),
 }

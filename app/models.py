@@ -92,6 +92,7 @@ class Profile(UserOwned, Base):
     study_blocks: Mapped[dict] = mapped_column(JSON, default=dict)
     commitments: Mapped[dict] = mapped_column(JSON, default=dict)
     job_onboarding_status: Mapped[str] = mapped_column(default="not_started")
+    job_onboarding_draft: Mapped[dict] = mapped_column(JSON, default=dict)
     planner_onboarding_status: Mapped[str] = mapped_column(default="not_started")
 
 
