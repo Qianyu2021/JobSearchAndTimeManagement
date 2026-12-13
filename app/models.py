@@ -339,9 +339,10 @@ class Task(UserOwned, Base):
         Index("ix_tasks_user_date", "user_id", "date"),
         CheckConstraint("kind IN ('work', 'study')"),
         CheckConstraint(
-            "estimated_minutes > 0 AND actual_minutes >= 0 OR "
-            "estimated_minutes > 0 AND actual_minutes IS NULL"
+            "estimated_minutes > 0 AND (actual_minutes >= 0 OR actual_minutes IS NULL)"
         ),
+        CheckConstraint("(starts_at IS NULL) = (ends_at IS NULL)"),
+        UniqueConstraint("study_session_id"),
     )
 
     title: Mapped[str]
@@ -351,8 +352,9 @@ class Task(UserOwned, Base):
     priority: Mapped[int] = mapped_column(default=0)
     deadline: Mapped[date | None]
     date: Mapped[date | None]
-    start_time: Mapped[time | None]
-    end_time: Mapped[time | None]
+    starts_at: Mapped[datetime | None]
+    ends_at: Mapped[datetime | None]
+    preferred_start: Mapped[time | None]
     done: Mapped[bool] = mapped_column(default=False)
     completed_at: Mapped[datetime | None]
     carry_over_count: Mapped[int] = mapped_column(default=0)
