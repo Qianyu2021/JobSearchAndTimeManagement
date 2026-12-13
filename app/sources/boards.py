@@ -60,7 +60,7 @@ def find_board(
     slugs = dict.fromkeys(("".join(words), "-".join(words)))
     first_error: SourceError | None = None
     for slug in slugs:
-        for source_type in ("greenhouse", "ashby", "lever"):
+        for source_type in _ADAPTERS:
             board = Board(source_type, slug)
             try:
                 if board.fetch_jobs(company=company_name, client=client):
