@@ -13,6 +13,7 @@ from app.models import (
     Memory,
     Profile,
     Resume,
+    SearchRun,
     Source,
     User,
 )
@@ -430,3 +431,186 @@ def update_memory(
             response = _memory_view(row)
         session.flush()
         return {**response, "rescored": rescore(session, user_id, llm=llm)}
+
+
+class Search(Protocol):
+    def __call__(self, session: Session, user_id: int, *, llm: LLM) -> SearchRun: ...
+
+
+def _search(session: Session, user_id: int, *, llm: LLM) -> SearchRun:
+    try:
+        from app.services.search import run_search
+    except ImportError as error:
+        raise JobAgentError("Job search is not installed yet") from error
+    return run_search(session, user_id, llm=llm)
+
+
+def _message_view(row: ChatMessage) -> dict:
+    return {"id": row.id, "role": row.role, "content": row.content}
+
+
+def _respond(user_id: int, session: Session, message: str, reply: str) -> dict:
+    _message(user_id, session, "user", message)
+    response = _message(user_id, session, "assistant", reply)
+    session.flush()
+    return _message_view(response)
+
+
+def _results(user_id: int):
+    return select(Job).where(
+        Job.user_id == user_id,
+        Job.score.is_not(None),
+        Job.meets_requirements.is_(True),
+        Job.status != "dismissed",
+        Job.feedback.is_distinct_from("dislike"),
+    )
+
+
+def _search_and_summarize(
+    user_id: int,
+    session: Session,
+    *,
+    llm: LLM,
+    search: Search,
+) -> dict:
+    query = _results(user_id)
+    existing = set(session.scalars(query.with_only_columns(Job.id)))
+    run = search(session, user_id, llm=llm)
+    session.flush()
+    rows = [
+        row
+        for row in session.scalars(query.order_by(Job.score.desc(), Job.id))
+        if row.id not in existing
+    ]
+    results = [
+        {
+            "id": row.id,
+            "title": row.title,
+            "company": row.company,
+            "url": row.url,
+            "years_required": row.years_required,
+            "why_picked": row.why_picked,
+            "score": row.score,
+        }
+        for row in rows[:3]
+    ]
+    return {
+        "status": run.status,
+        "counts": run.counts,
+        "new_matches": len(rows),
+        "top_matches": results,
+    }
+
+
+def _summary_text(summary: dict) -> str:
+    count = summary["new_matches"]
+    headline = f"Found {count} new matching {'role' if count == 1 else 'roles'}."
+    if summary["status"] == "partial":
+        headline += " Some sources or scores could not be processed."
+    lines = [headline]
+    for row in summary["top_matches"]:
+        lines.append(
+            f"{row['title']} @ {row['company']} \u2014 {row['url']}\n"
+            f"Years required: {row['years_required'] or 'Not stated'}.\n"
+            f"{row['why_picked'] or 'No matching explanation is available.'}"
+        )
+    return "\n\n".join(lines)
+
+
+def send_job_message(
+    user_id: int,
+    message: str,
+    *,
+    llm: LLM,
+    search: Search = _search,
+    rescore: Rescore = _rescore,
+    find_board: BoardFinder = _find_board,
+) -> dict:
+    message = message.strip()
+    if not message:
+        raise JobAgentError("Enter a message")
+    onboarding = start_onboarding(user_id)
+    stage = onboarding["status"]
+    if stage.startswith("topic:"):
+        return {
+            "intent": "onboarding",
+            "onboarding": answer_onboarding(user_id, message, llm=llm),
+        }
+    response = message.casefold().rstrip(".! ")
+    if stage == "resume":
+        if response in {"skip", "skip resume", "not now"}:
+            return {
+                "intent": "onboarding",
+                "onboarding": set_onboarding_resume(user_id, None),
+            }
+        return {"intent": "onboarding", "onboarding": onboarding}
+    if stage == "confirmation":
+        if response in {"yes", "confirm", "approve", "no", "restart"}:
+            return {
+                "intent": "onboarding",
+                "onboarding": confirm_onboarding(
+                    user_id,
+                    approve=response in {"yes", "confirm", "approve"},
+                    find_board=find_board,
+                ),
+            }
+        return {"intent": "onboarding", "onboarding": onboarding}
+
+    engine = get_engine()
+    with Session(engine) as session:
+        profile = _profile(user_id, session)
+        fields = {field: getattr(profile, field) for field in _REQUIRED_FIELDS}
+        recent = [
+            {"id": row.id, "title": row.title, "company": row.company}
+            for row in session.scalars(
+                _results(user_id).order_by(Job.score.desc(), Job.id).limit(30)
+            )
+        ]
+        history = [
+            {"role": row.role, "content": row.content}
+            for row in session.scalars(
+                select(ChatMessage)
+                .where(
+                    ChatMessage.user_id == user_id,
+                    ChatMessage.agent == "job",
+                )
+                .order_by(ChatMessage.id.desc())
+                .limit(12)
+            )
+        ][::-1]
+    result = llm.complete(
+        "job_chat", message=message, jobs=recent, profile=fields, history=history
+    )
+    intent = result["intent"]
+    reply = result["reply"]
+    payload = {"intent": intent}
+    if intent == "feedback":
+        payload["feedback"] = record_feedback(
+            user_id,
+            result["job_id"],
+            result["feedback"],
+            reason=result["reason"],
+            llm=llm,
+            rescore=rescore,
+        )
+        reply = "Saved your feedback."
+        if payload["feedback"]["adjustment"]:
+            reply += " Review the proposed search change before applying it."
+    with Session(engine) as session, session.begin():
+        if intent == "settings":
+            adjustment = _create_adjustment(
+                user_id, session, result["changes"], result["reason"]
+            )
+            payload["adjustment"] = _adjustment_view(adjustment) if adjustment else None
+            reply = (
+                "Review the proposed search change before applying it."
+                if adjustment
+                else "Your search settings already match what you requested."
+            )
+        elif intent == "search":
+            payload["search"] = _search_and_summarize(
+                user_id, session, llm=llm, search=search
+            )
+            reply = _summary_text(payload["search"])
+        payload["message"] = _respond(user_id, session, message, reply)
+    return payload
