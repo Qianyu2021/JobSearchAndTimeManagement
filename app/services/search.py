@@ -427,6 +427,54 @@ def apply_scoring_rules(job: Job, profile: Profile, result: dict) -> None:
     job.missing_skills = missing_skills(job.required_skills, profile.skills)
 
 
+def _evaluate_jobs(
+    session: Session,
+    user_id: int,
+    profile: Profile,
+    jobs: list[Job],
+    llm: LLM,
+) -> tuple[int, int, int]:
+    context = _score_context(session, user_id, profile) if jobs else {}
+    scored = matched = errors = 0
+    for row in jobs:
+        try:
+            result = score_job(row, llm, context)
+        except LLMOutputError:
+            errors += 1
+            continue
+        except LLMError:
+            errors += 1
+            break
+        apply_scoring_rules(row, profile, result)
+        scored += 1
+        matched += int(row.meets_requirements)
+    return scored, matched, errors
+
+
+def rescore_unreviewed_jobs(session: Session, user_id: int, *, llm: LLM) -> int:
+    """Refresh unreviewed jobs for one user; the caller commits the changes."""
+    profile = session.scalar(select(Profile).where(Profile.user_id == user_id))
+    if profile is None:
+        return 0
+    jobs = session.scalars(
+        select(Job)
+        .where(Job.user_id == user_id, Job.status == "new", Job.feedback.is_(None))
+        .order_by(Job.id)
+    )
+    survivors = []
+    for job in jobs:
+        job.score = None
+        if quick_filter(job, profile):
+            job.meets_requirements = None
+            survivors.append(job)
+        else:
+            job.meets_requirements = False
+    evaluate, _ = cap_evaluations(survivors, get_settings().max_evaluations_per_run)
+    scored, _, _ = _evaluate_jobs(session, user_id, profile, evaluate, llm)
+    session.flush()
+    return scored
+
+
 def run_search(
     session: Session,
     user_id: int,
@@ -452,6 +500,8 @@ def run_search(
         select(Job)
         .where(
             Job.user_id == user_id,
+            Job.status == "new",
+            Job.feedback.is_(None),
             Job.score.is_(None),
             Job.meets_requirements.is_(None),
         )
@@ -470,20 +520,9 @@ def run_search(
         else max_evaluations
     )
     evaluate, overflow = cap_evaluations(survivors, limit)
-    context = _score_context(session, user_id, profile) if evaluate else {}
-    scored = matched = scoring_errors = 0
-    for row in evaluate:
-        try:
-            result = score_job(row, llm, context)
-        except LLMOutputError:
-            scoring_errors += 1
-            continue
-        except LLMError:
-            scoring_errors += 1
-            break
-        apply_scoring_rules(row, profile, result)
-        scored += 1
-        matched += int(row.meets_requirements)
+    scored, matched, scoring_errors = _evaluate_jobs(
+        session, user_id, profile, evaluate, llm
+    )
     run.counts = {
         "fetched": len(fetched),
         "duplicates": len(fetched) - len(new),

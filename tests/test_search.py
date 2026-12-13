@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.config import get_settings
 from app.db import init_db, make_engine
 from app.llm import LLMProviderError
 from app.models import (
@@ -23,6 +24,7 @@ from app.models import (
 from app.services.search import (
     FetchedJob,
     deduplicate_jobs,
+    rescore_unreviewed_jobs,
     run_due_searches,
     run_search,
 )
@@ -102,6 +104,83 @@ def _score(**changes):
         "nice_to_have_skills": ["Postgres"],
         **changes,
     }
+
+
+def _saved_job(user_id=1, **fields):
+    return Job(
+        **{
+            "user_id": user_id,
+            "company": "Acme",
+            "title": "ML Engineer",
+            "url": "https://example.org/jobs/1",
+            "description": "Develop ML models.",
+            "score": 72,
+            "meets_requirements": True,
+            **fields,
+        }
+    )
+
+
+def test_rescore_uses_new_memory_and_does_not_commit(db):
+    job = _saved_job()
+    db.add(job)
+    db.commit()
+    db.add(Memory(user_id=1, agent="job", text="Prefers work on model deployment"))
+    llm = FakeLLM({"score_job": [_score(score=90)]})
+    assert rescore_unreviewed_jobs(db, 1, llm=llm) == 1
+    assert json.loads(llm.calls[0].messages[-1]["content"])["memories"] == [
+        "Prefers work on model deployment"
+    ]
+    assert job.score == 90
+    db.rollback()
+    assert job.score == 72
+    assert not list(db.scalars(select(Memory)))
+
+
+def test_rescore_hides_new_exclusions_without_scoring_and_reapplies_sponsorship(db):
+    excluded = _saved_job(company="Acme")
+    eligible = _saved_job(
+        company="Other", description="We do not offer visa sponsorship."
+    )
+    db.add_all([excluded, eligible])
+    profile = _profile(db)
+    profile.excluded_companies = ["ACME"]
+    profile.visa_sponsorship = True
+    llm = FakeLLM({"score_job": [_score(sponsorship="offered")]})
+    assert rescore_unreviewed_jobs(db, 1, llm=llm) == 1
+    assert excluded.score is None and excluded.meets_requirements is False
+    assert eligible.score == 82 and eligible.meets_requirements is False
+    assert eligible.sponsorship == "not_offered"
+    assert len(llm.calls) == 1
+
+
+def test_rescore_caps_evaluations_and_queue_is_consumed_by_next_search(db, monkeypatch):
+    monkeypatch.setattr(get_settings(), "max_evaluations_per_run", 1)
+    jobs = [_saved_job(title=f"Job {index}") for index in range(2)]
+    db.add_all(jobs)
+    llm = FakeLLM({"score_job": [_score(score=92), _score(score=93)]})
+    assert rescore_unreviewed_jobs(db, 1, llm=llm) == 1
+    assert [(job.score, job.meets_requirements) for job in jobs] == [
+        (92, True),
+        (None, None),
+    ]
+    run = run_search(db, 1, llm=llm, now=NOW)
+    assert run.counts["scored"] == 1 and run.counts["queued"] == 0
+    assert [job.score for job in jobs] == [92, 93]
+
+
+def test_rescore_only_changes_this_users_unreviewed_jobs(db):
+    jobs = [
+        _saved_job(),
+        _saved_job(2),
+        _saved_job(status="dismissed"),
+        _saved_job(status="interested"),
+        _saved_job(feedback="like"),
+    ]
+    db.add_all(jobs)
+    llm = FakeLLM({"score_job": [_score(score=95)]})
+    assert rescore_unreviewed_jobs(db, 1, llm=llm) == 1
+    assert [job.score for job in jobs] == [95, 72, 72, 72, 72]
 
 
 def test_search_saves_score_missing_skills_run_and_only_users_context(db):
