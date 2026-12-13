@@ -114,7 +114,7 @@ def test_override_uses_local_today_and_requires_confirmation(engine):
 
 def test_intake_proposes_both_formats_rejects_and_schedules_only_approved(engine):
     set_availability()
-    llm = FakeLLM({"planner_intake": [INTAKE]})
+    llm = FakeLLM({"planner_intake": [INTAKE, INTAKE]})
     draft = agent.propose_task_intake(1, "Apply to a role tomorrow", llm=llm, now=NOW)
     assert draft["proposal"]["data"] == INTAKE
     assert store.get_day_plan(1, TODAY)["scheduled"] == []
@@ -131,6 +131,12 @@ def test_intake_proposes_both_formats_rejects_and_schedules_only_approved(engine
         "Practice SQL",
         3,
         "2026-12-14T11:00:00-05:00",
+    )
+    natural = agent.propose_task_intake(1, "Apply to a role tomorrow", llm=llm, now=NOW)
+    accepted = agent.resolve_proposal(1, natural["id"], approve=True, now=NOW)
+    work, study = accepted["plans"][0]["scheduled"]
+    assert (work["title"], work["deadline"], study["id"]) == (
+        "Apply to a role", "2026-12-15", row["id"],
     )
 
 
