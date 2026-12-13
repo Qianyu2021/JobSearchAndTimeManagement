@@ -1,0 +1,41 @@
+{
+  "search_metadata": {"status": "Success"},
+  "search_parameters": {"engine": "google_jobs", "q": "ML engineer", "location": "US"},
+  "jobs_results": [
+    {
+      "title": "Machine Learning Engineer",
+      "company_name": "Example Robotics",
+      "location": "Remote, US",
+      "description": "Build ML tooling for robotics.",
+      "detected_extensions": {"posted_at": "3 days ago"},
+      "job_id": "example-direct",
+      "apply_options": [
+        {"title": "LinkedIn", "link": "https://www.linkedin.com/jobs/view/100"},
+        {"title": "Example Robotics", "link": "https://example.com/jobs/ml-engineer"}
+      ]
+    },
+    {
+      "title": "Research Engineer",
+      "company_name": "Example Research",
+      "location": "New York, NY",
+      "description": "Run model experiments.",
+      "job_id": "example-hosted",
+      "apply_options": [
+        {"title": "Indeed", "link": "https://indeed.com/viewjob?jk=123"},
+        {"title": "Ashby", "link": "https://jobs.ashbyhq.com/example/job-123"}
+      ]
+    },
+    {
+      "title": "ML Infrastructure Engineer",
+      "company_name": "Example Infrastructure",
+      "location": "Boston, MA",
+      "description": "Operate our training infrastructure.",
+      "job_id": "example-aggregator",
+      "apply_options": [
+        {"title": "Unknown", "link": ""},
+        {"title": "LinkedIn", "link": "https://www.linkedin.com/jobs/view/200"}
+      ]
+    }
+  ],
+  "serpapi_pagination": {"next_page_token": "example-next-page"}
+}
