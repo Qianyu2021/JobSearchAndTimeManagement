@@ -1,0 +1,22 @@
+{% extends "chat.html" %}
+{% block chat_details %}
+<div class="columns">
+  <section class="panel">
+    <h2>Proposed topics</h2>
+    {% for topic in topics %}
+    <p><strong>{{ topic.skill }}</strong> · Missing in {{ topic.matching_jobs }} jobs you care about.</p>
+    {% else %}<p>No proposed topics.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <h2>Plan drafts</h2>
+    {% for draft in drafts %}
+    <h3>{{ draft.topic }}</h3>
+    <p>{{ draft.goal }}</p>
+    <p class="muted">Deadline: {{ draft.deadline }} · {{ draft.hours_per_week }} hours/week</p>
+    <ol>{% for step in draft.draft %}<li>{{ step }}</li>{% endfor %}</ol>
+    <div class="actions"><button type="button" disabled>Approve</button><button type="button" disabled>Request changes</button></div>
+    {% else %}<p>No plan drafts.</p>{% endfor %}
+    <p class="muted">Approvals and scheduling are not connected in this preview.</p>
+  </section>
+</div>
+{% endblock %}

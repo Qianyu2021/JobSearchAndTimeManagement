@@ -1,0 +1,36 @@
+{% macro day_timeline(day_label, timezone, timeline, unscheduled) %}
+<section class="panel">
+  <h2>Day timeline</h2>
+  <p class="muted">{{ day_label }}{% if timezone %} · {{ timezone }}{% endif %}</p>
+  {% if timeline %}<p class="muted">Checkboxes reset when you reload.</p>{% endif %}
+  <ol class="timeline">
+    {% for item in timeline %}
+    <li class="timeline-item{% if item.kind == 'commitment' %} commitment{% endif %}">
+      <span class="timeline-time"><time>{{ item.start_time }}</time>–<time>{{ item.end_time }}</time></span>
+      {% if item.kind == 'commitment' %}
+      <div><strong>{{ item.title }}</strong><p class="muted">Commitment</p></div>
+      {% else %}
+      <div>
+        <label class="task">
+          <input type="checkbox" autocomplete="off"{% if item.done %} checked{% endif %}>
+          <span>{{ item.title }}</span>
+        </label>
+        <p class="muted">
+          {{ item.estimated_minutes }} min{% if item.session_label %} · {{ item.session_label }}{% endif %}
+          {% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}
+        </p>
+      </div>
+      {% endif %}
+    </li>
+    {% else %}<li>No sample blocks for this date.</li>{% endfor %}
+  </ol>
+</section>
+<section class="panel">
+  <h2>Unscheduled tasks</h2>
+  <ul class="stack">
+    {% for item in unscheduled %}
+    <li>{{ item.title }} · {{ item.estimated_minutes }} min{% if item.carry_over_count %} · Carried {{ item.carry_over_count }}×{% endif %}</li>
+    {% else %}<li>No unscheduled tasks.</li>{% endfor %}
+  </ul>
+</section>
+{% endmacro %}

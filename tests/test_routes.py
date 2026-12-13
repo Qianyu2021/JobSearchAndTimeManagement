@@ -1,4 +1,5 @@
 import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -53,6 +54,106 @@ def route_client():
                 "Fits your Python",
             ),
         ),
+        (
+            "/today",
+            (
+                "Review new job matches",
+                "Carried 1×",
+                "Team meetup",
+                "45 min",
+                "Kubernetes, session 2 of 3",
+                "Portfolio cleanup",
+                "Top new job matches",
+                "94/100",
+                "Open suggestions",
+                "Agency recruiter",
+            ),
+        ),
+        (
+            "/plan",
+            (
+                "Week view",
+                "View date",
+                "Deploy a sample app",
+                "Practice Kubernetes services",
+                "Rebuild plan",
+                "Add to-dos",
+            ),
+        ),
+        (
+            "/planner/chat",
+            (
+                "Which hours can you set aside",
+                "Add 45 minutes",
+                "Tomorrow: review saved roles",
+                "Proposed topics",
+                "Platform interview prep",
+                "Approve",
+                "Request changes",
+            ),
+        ),
+        (
+            "/resume",
+            (
+                "resume-v2.pdf",
+                "Main resume",
+                "Upload resume",
+                "General suggestions",
+                "signal-harbor-tailored.docx",
+                "Tailored version",
+                "Download Word",
+                "Print to PDF",
+            ),
+        ),
+        (
+            "/skills",
+            ("Kubernetes", "5.5", "Market demand", "Suggested", "1 of 3 sessions done"),
+        ),
+        (
+            "/sources",
+            (
+                "Data engineering feed",
+                "Turn on",
+                "Add source",
+                "Run search now",
+                "Last search log",
+                "19 jobs found",
+            ),
+        ),
+        (
+            "/funding",
+            (
+                "Northstar Labs",
+                "Series B",
+                "$40M",
+                "https://northstar.example/jobs",
+                "Detected board: Ashby",
+                "Machine Learning Engineer",
+            ),
+        ),
+        (
+            "/settings",
+            (
+                "Job requirements",
+                "Required · H-1B",
+                "Every 24 hours",
+                "Weekly availability",
+                "Activity log",
+                "Source retry succeeded",
+                "Undo",
+            ),
+        ),
+        (
+            "/learned",
+            (
+                "Prefers small teams building developer tools.",
+                "Prefers hard tasks in the morning.",
+                "estimated 30 min, took 45 min",
+                "Source rankings",
+                "Finished 9 of the last 10",
+                "Undo",
+            ),
+        ),
     ],
 )
 def test_sample_page(route_client, path, content):
@@ -62,6 +163,48 @@ def test_sample_page(route_client, path, content):
     for text in content:
         assert text in response.text
     assert 'aria-current="page"' in response.text
+
+
+def test_navigation_links_all_sample_pages(route_client):
+    response = route_client.get("/")
+    assert response.url.path == "/today"
+    soup = BeautifulSoup(response.text, "html.parser")
+    assert {
+        link["href"].removeprefix("http://testserver") for link in soup.select("nav a")
+    } == {
+        "/today",
+        "/plan",
+        "/planner/chat",
+        "/resume",
+        "/jobs",
+        "/job-agent",
+        "/skills",
+        "/sources",
+        "/funding",
+        "/settings",
+        "/learned",
+    }
+
+
+def test_plan_date_selection_and_empty_day(route_client):
+    response = route_client.get("/plan", params={"day": "2026-05-14"})
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.text, "html.parser")
+    assert soup.select_one("input[type=date]")["value"] == "2026-05-14"
+    assert "Review saved roles" in soup.select_one(".timeline").text
+    assert "Kubernetes, session 3 of 3" in soup.select_one(".timeline").text
+    assert [cell.text for cell in soup.select("tbody th")] == [
+        "Thu, May 14",
+        "Fri, May 15",
+        "Sat, May 16",
+        "Sun, May 17",
+        "Mon, May 18",
+        "Tue, May 19",
+        "Wed, May 20",
+    ]
+    html = route_client.get("/plan?day=2026-05-15").text
+    assert "No sample blocks for this date." in html
+    assert "No unscheduled tasks." in html
 
 
 def test_sample_jobs_are_ranked_and_filterable(route_client):
@@ -93,6 +236,22 @@ def test_job_chat_returns_canned_json_without_persisting(route_client):
     assert (
         route_client.post("/api/job-agent/chat", json={"message": "  "}).status_code
         == 422
+    )
+
+
+def test_planner_chat_is_separate_and_returns_canned_json(route_client):
+    response = route_client.post(
+        "/api/planner/chat", json={"message": "Move this task"}
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "reply": "This is a sample reply. Your message was not saved and no plan was changed."
+    }
+    html = route_client.get("/planner/chat").text
+    assert "Move this task" not in html
+    assert "What job titles are you targeting?" not in html
+    assert (
+        route_client.post("/api/planner/chat", json={"message": " "}).status_code == 422
     )
 
 

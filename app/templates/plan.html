@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "day.html" import day_timeline %}
+{% block content %}
+<form class="panel filters" action="{{ url_for('plan') }}">
+  <label>Plan date <input type="date" name="day" value="{{ selected_day }}" required></label>
+  <button type="submit">View date</button>
+</form>
+{{ day_timeline(day_label, timezone, timeline, unscheduled) }}
+<section class="panel">
+  <h2>Week view</h2>
+  <p class="muted">Scheduled study sessions starting from the selected date.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Date</th><th scope="col">Study sessions</th></tr></thead>
+      <tbody>
+        {% for date, sessions in week.items() %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('plan') }}?day={{ date }}">{{ date.strftime('%a, %b %d') }}</a></th>
+          <td>
+            {% for item in sessions %}
+            <div>{{ item.start_time }} · {{ item.title }} ({{ item.estimated_minutes }} min) <span class="muted">{{ item.session_label }}</span></div>
+            {% else %}None{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Add to-dos</h2>
+  <label for="todos">To-dos</label>
+  <textarea id="todos" rows="3" placeholder="Title | minutes | priority | study" disabled></textarea>
+  <div class="actions"><button type="button" disabled>Add to-dos</button><button type="button" disabled>Rebuild plan</button></div>
+  <p class="muted">Scheduling is not connected in this preview. Try the sample <a href="{{ url_for('planner_chat') }}">Planner chat</a>.</p>
+</section>
+{% endblock %}

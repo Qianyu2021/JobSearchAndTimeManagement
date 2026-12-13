@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "day.html" import day_timeline %}
+{% block content %}
+<div class="dashboard">
+  <div>{{ day_timeline(day_label, timezone, timeline, unscheduled) }}</div>
+  <div>
+    <section class="panel">
+      <h2>Top new job matches</h2>
+      <ul class="stack">
+        {% for job in matches %}
+        <li><a href="{{ url_for('jobs') }}#job-{{ job.id }}">{{ job.title }} @ {{ job.company }}</a> <span class="badge">{{ job.score }}/100</span></li>
+        {% else %}<li>No new matches.</li>{% endfor %}
+      </ul>
+      <a href="{{ url_for('jobs') }}">View jobs</a>
+    </section>
+    <section class="panel">
+      <h2>Open suggestions</h2>
+      <ul class="stack">
+        {% for change in suggestions %}
+        <li>Add “{{ change.proposed_value }}” to excluded titles.</li>
+        {% else %}<li>No open suggestions.</li>{% endfor %}
+      </ul>
+      <a href="{{ url_for('job_chat') }}">Review in Job Agent chat</a>
+    </section>
+  </div>
+</div>
+{% endblock %}

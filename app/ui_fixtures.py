@@ -1,6 +1,10 @@
 """Sample records for the UI preview. No database writes or service calls."""
 
+from datetime import date, timedelta
+
 DEMO_USER = {"id": 1, "display_name": "Demo user"}
+DEMO_DATE = date(2026, 5, 13)
+DEMO_TOMORROW = DEMO_DATE + timedelta(days=1)
 
 JOB_STATUSES = (
     "new",
@@ -133,6 +137,28 @@ CHAT_MESSAGES = (
         "role": "assistant",
         "content": "I found 3 sample roles. The strongest match is Northstar Labs.",
     },
+    {
+        "id": 4,
+        "user_id": 1,
+        "agent": "planner",
+        "role": "assistant",
+        "content": "Which hours can you set aside each week for job search and study?",
+    },
+    {
+        "id": 5,
+        "user_id": 1,
+        "agent": "planner",
+        "role": "user",
+        "content": "Mornings for applications. Add 45 minutes of Kubernetes practice.",
+    },
+    {
+        "id": 6,
+        "user_id": 1,
+        "agent": "planner",
+        "role": "assistant",
+        "content": "Tomorrow: review saved roles and practice Kubernetes services. "
+        "Portfolio cleanup is still unscheduled.",
+    },
 )
 
 MEMORIES = (
@@ -141,6 +167,12 @@ MEMORIES = (
         "user_id": 1,
         "agent": "job",
         "text": "Prefers small teams building developer tools.",
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "agent": "planner",
+        "text": "Prefers hard tasks in the morning.",
     },
 )
 
@@ -152,5 +184,344 @@ ADJUSTMENTS = (
         "proposed_value": "Agency recruiter",
         "reason": "You said that agency roles aren't a fit.",
         "status": "pending",
+    },
+)
+
+PROFILES = (
+    {
+        "user_id": 1,
+        "target_titles": "Machine Learning Engineer, Platform Engineer",
+        "include_keywords": "Python",
+        "locations": "United States, New York",
+        "remote_preference": "Remote or hybrid",
+        "visa_sponsorship": "Required",
+        "visa_type": "H-1B",
+        "min_salary": "$140,000",
+        "seniority": "Mid-level",
+        "target_companies": "Northstar Labs",
+        "excluded_companies": "None",
+        "excluded_titles": "Sales",
+        "exclude_keywords": "Commission only",
+        "extra_requirements": "Prefer small developer-tools teams",
+        "search_frequency_hours": 24,
+        "skills": ["Python", "Airflow", "Model evaluation"],
+        "resume_id": 1,
+        "skill_min_jobs": 3,
+        "skill_min_percentage": 25,
+        "timezone": "America/New_York",
+        "weekly_hours": dict.fromkeys(
+            ("Mon", "Tue", "Wed", "Thu", "Fri"), "09:00–12:00"
+        ),
+        "study_blocks": {"Wed": "14:00–15:00", "Thu": "14:00–15:00"},
+        "commitments": {"Wed": "Team meetup (12:00–13:00)"},
+    },
+)
+
+TASKS = (
+    {
+        "id": 1,
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "title": "Review new job matches",
+        "kind": "work",
+        "start_time": "09:00",
+        "end_time": "09:25",
+        "estimated_minutes": 25,
+        "actual_minutes": 22,
+        "done": True,
+        "carry_over_count": 0,
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "title": "Apply: Machine Learning Engineer @ Northstar Labs",
+        "job_id": 1,
+        "kind": "work",
+        "start_time": "09:30",
+        "end_time": "10:15",
+        "estimated_minutes": 45,
+        "done": False,
+        "carry_over_count": 1,
+    },
+    {
+        "id": 3,
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "title": "Deploy a sample app",
+        "kind": "study",
+        "start_time": "14:00",
+        "end_time": "14:45",
+        "study_session_id": 2,
+        "estimated_minutes": 45,
+        "done": False,
+        "carry_over_count": 0,
+    },
+    {
+        "id": 4,
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "title": "Portfolio cleanup",
+        "kind": "work",
+        "start_time": None,
+        "end_time": None,
+        "estimated_minutes": 60,
+        "done": False,
+        "carry_over_count": 2,
+    },
+    {
+        "id": 5,
+        "user_id": 1,
+        "date": DEMO_TOMORROW,
+        "title": "Practice Kubernetes services",
+        "kind": "study",
+        "start_time": "14:00",
+        "end_time": "14:45",
+        "study_session_id": 3,
+        "estimated_minutes": 45,
+        "done": False,
+        "carry_over_count": 0,
+    },
+    {
+        "id": 6,
+        "user_id": 1,
+        "date": DEMO_TOMORROW,
+        "title": "Review saved roles",
+        "kind": "work",
+        "start_time": "09:00",
+        "end_time": "09:30",
+        "estimated_minutes": 30,
+        "done": False,
+        "carry_over_count": 0,
+    },
+)
+
+DAY_OVERRIDES = (
+    {
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "commitments": [
+            {"title": "Team meetup", "start_time": "12:00", "end_time": "13:00"}
+        ],
+    },
+)
+
+LEARNING_PLANS = (
+    {
+        "id": 1,
+        "user_id": 1,
+        "topic": "Kubernetes",
+        "kind": "skill",
+        "status": "active",
+        "goal": "Deploy a small app and explain how Kubernetes routes traffic.",
+        "deadline": "2026-05-22",
+        "hours_per_week": 2,
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "topic": "Platform interview prep",
+        "kind": "interview",
+        "status": "draft",
+        "job_id": 2,
+        "deadline": "2026-05-20",
+        "hours_per_week": 2,
+        "goal": "Practice the data pipeline design portion of a technical interview.",
+        "draft": [
+            "Review the job description and prepare two project stories.",
+            "Run a mock pipeline design interview.",
+        ],
+    },
+)
+
+STUDY_SESSIONS = (
+    {
+        "id": 1,
+        "user_id": 1,
+        "plan_id": 1,
+        "position": 1,
+        "title": "Pods and deployments",
+        "minutes": 45,
+        "status": "done",
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "plan_id": 1,
+        "position": 2,
+        "title": "Deploy a sample app",
+        "minutes": 45,
+        "status": "scheduled",
+    },
+    {
+        "id": 3,
+        "user_id": 1,
+        "plan_id": 1,
+        "position": 3,
+        "title": "Practice Kubernetes services",
+        "minutes": 45,
+        "status": "scheduled",
+    },
+)
+
+SKILL_COUNTS = (
+    {
+        "user_id": 1,
+        "skill": "Kubernetes",
+        "matching_jobs": 3,
+        "weighted_count": 5.5,
+        "market_count": 7,
+        "suggested": True,
+    },
+    {
+        "user_id": 1,
+        "skill": "Go",
+        "matching_jobs": 1,
+        "weighted_count": 1.5,
+        "market_count": 3,
+        "suggested": False,
+    },
+)
+
+RESUMES = (
+    {
+        "id": 1,
+        "user_id": 1,
+        "file_name": "resume-v2.pdf",
+        "is_main": True,
+        "job_id": None,
+        "structured_content": {
+            "summary": "Machine learning engineer with 4 years of experience."
+        },
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "file_name": "signal-harbor-tailored.docx",
+        "is_main": False,
+        "job_id": 2,
+        "structured_content": {"summary": "Engineer focused on Python data pipelines."},
+    },
+)
+
+RESUME_SUGGESTIONS = (
+    {
+        "user_id": 1,
+        "job_id": None,
+        "kind": "Surface a hidden skill",
+        "before_text": "Evaluated model outputs.",
+        "after_text": "Evaluated model outputs and tracked experiments.",
+        "basis": "Experiment tracking in your project notes.",
+        "status": "pending",
+    },
+)
+
+SOURCES = (
+    {
+        "id": 1,
+        "user_id": 1,
+        "name": "Northstar Labs",
+        "type": "Ashby",
+        "enabled": True,
+        "config": {"slug": "northstar-labs"},
+    },
+    {
+        "id": 2,
+        "user_id": 1,
+        "name": "Signal Harbor",
+        "type": "Greenhouse",
+        "enabled": True,
+        "config": {"slug": "signal-harbor"},
+    },
+    {
+        "id": 3,
+        "user_id": 1,
+        "name": "Data engineering feed",
+        "type": "RSS",
+        "enabled": False,
+        "config": {"url": "https://datajobs.example/feed.xml"},
+    },
+    {
+        "id": 4,
+        "user_id": 1,
+        "name": "Cedar Computing",
+        "type": "Lever",
+        "enabled": True,
+        "config": {"slug": "cedar-computing"},
+    },
+)
+
+SEARCH_RUNS = (
+    {
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "status": "completed",
+        "found_count": 19,
+        "scored_count": 3,
+    },
+)
+
+FUNDED_COMPANIES = (
+    {
+        "user_id": 1,
+        "company": "Northstar Labs",
+        "round": "Series B",
+        "amount": "$40M",
+        "industry": "Developer tools",
+        "careers_url": "https://northstar.example/jobs",
+        "source_id": 1,
+    },
+)
+
+SOURCE_STATS = (
+    {
+        "user_id": 1,
+        "source_id": 1,
+        "jobs_found": 8,
+        "jobs_liked": 3,
+        "jobs_disliked": 1,
+        "errors": 0,
+        "health": "Healthy",
+    },
+    {
+        "user_id": 1,
+        "source_id": 2,
+        "jobs_found": 7,
+        "jobs_liked": 1,
+        "jobs_disliked": 2,
+        "errors": 1,
+        "health": "Recovered",
+    },
+)
+
+ESTIMATE_STATS = (
+    {
+        "user_id": 1,
+        "kind": "Application",
+        "estimated_minutes": 30,
+        "actual_minutes": 45,
+    },
+)
+
+COMPLETION_PATTERNS = (
+    {"user_id": 1, "summary": "Finished 9 of the last 10 morning study sessions."},
+)
+
+ACTIVITY_LOG = (
+    {
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "agent": "job",
+        "action": "Source retry succeeded",
+        "detail": "Signal Harbor timed out once; results are available after retry.",
+        "undo_info": None,
+    },
+    {
+        "user_id": 1,
+        "date": DEMO_DATE,
+        "agent": "planner",
+        "action": "Moved application task",
+        "detail": "Moved the Northstar application to the morning at your request.",
+        "undo_info": {"previous_start": "11:00"},
     },
 )

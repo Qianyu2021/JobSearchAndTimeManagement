@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h2>Missing skills</h2>
+  <p class="muted">Market demand counts all matching jobs. Skill preferences are not connected in this preview.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Skill</th><th scope="col">Jobs you care about</th><th scope="col">Weighted count</th><th scope="col">Market demand</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for item in skills %}
+        <tr>
+          <th scope="row">{{ item.skill }} {% if item.suggested %}<span class="badge accent">Suggested</span>{% endif %}</th>
+          <td>{{ item.matching_jobs }}</td><td>{{ item.weighted_count }}</td><td>{{ item.market_count }}</td>
+          <td><button type="button" disabled>I have it</button> <button type="button" disabled>Ignore</button></td>
+        </tr>
+        {% else %}<tr><td colspan="5">No sample skill gaps.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel">
+  <h2>Approved learning plans</h2>
+  {% for item in progress %}
+  <h3>{{ item.topic }}</h3>
+  <p>{{ item.completed }} of {{ item.total }} sessions done · {{ item.status | capitalize }}</p>
+  <p>{{ item.goal }}</p>
+  {% else %}<p>No approved learning plans.</p>{% endfor %}
+</section>
+{% endblock %}

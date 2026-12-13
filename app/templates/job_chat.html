@@ -18,14 +18,21 @@
 <div class="columns">
   <section class="panel">
     <h2>Memories</h2>
-    <ul>{% for memory in memories %}<li>{{ memory.text }}</li>{% endfor %}</ul>
+    <ul class="stack">
+      {% for memory in memories %}
+      <li>{{ memory.text }} <button type="button" disabled>Edit</button> <button type="button" disabled>Delete</button></li>
+      {% else %}<li>No saved memories.</li>{% endfor %}
+    </ul>
+    <p class="muted">Memory editing is not connected in this preview.</p>
   </section>
   <section class="panel">
     <h2>Proposed changes</h2>
     {% for change in adjustments %}
     <p><strong>{{ change.status | capitalize }}:</strong> Add “{{ change.proposed_value }}” to excluded titles.</p>
     <p>{{ change.reason }}</p>
-    {% endfor %}
+    <div class="actions"><button type="button" disabled>Accept</button><button type="button" disabled>Reject</button></div>
+    {% else %}<p>No proposed changes.</p>{% endfor %}
+    <p class="muted">Approvals are not connected in this preview.</p>
   </section>
 </div>
 {% endblock %}
