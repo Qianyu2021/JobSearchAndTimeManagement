@@ -92,6 +92,15 @@ class JobFeedback(Output):
     reason: NonemptyText | None
 
 
+class JobChat(Output):
+    intent: Literal["feedback", "settings", "question", "search"]
+    job_id: Annotated[int, Field(gt=0)] | None
+    feedback: Literal["like", "dislike"] | None
+    reason: NonemptyText | None
+    changes: JobRequirements
+    reply: NonemptyText
+
+
 def validate(output: dict, schema: type[Output]) -> dict:
     try:
         return schema.model_validate_json(json.dumps(output)).model_dump(mode="json")
@@ -144,6 +153,25 @@ def check_job_onboarding(output: dict, inputs: dict) -> dict:
 
 def check_job_feedback(output: dict, inputs: dict) -> dict:
     return check_job_changes(output, JobFeedback)
+
+
+def check_job_chat(output: dict, inputs: dict) -> dict:
+    checked = check_job_changes(output, JobChat)
+    intent = checked["intent"]
+    if intent == "feedback":
+        if checked["feedback"] is None or checked["job_id"] not in {
+            job["id"] for job in inputs["jobs"]
+        }:
+            raise PromptOutputError(
+                "Feedback must refer to a supplied job and say like or dislike"
+            )
+    elif checked["job_id"] is not None or checked["feedback"] is not None:
+        raise PromptOutputError("Only feedback may specify a job and like/dislike")
+    if bool(checked["changes"]) != (intent == "settings"):
+        raise PromptOutputError(
+            "Only settings intents may contain changes, and must specify them"
+        )
+    return checked
 
 
 @dataclass(frozen=True)
@@ -212,5 +240,14 @@ PROMPTS = {
         JobFeedback,
         check_job_feedback,
         frozenset({"job", "feedback", "reason", "profile"}),
+    ),
+    "job_chat": Prompt(
+        "Route the user's message to feedback for one supplied job, a settings proposal, "
+        "a question, or an explicit request to run a search now. Ask for clarification "
+        "when no unique job is identified. Do not say that anything has already been "
+        "applied. Include full replacement lists for changed settings, keeping other values.",
+        JobChat,
+        check_job_chat,
+        frozenset({"message", "jobs", "profile", "history"}),
     ),
 }

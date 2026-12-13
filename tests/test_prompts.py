@@ -6,6 +6,25 @@ import pytest
 from app.prompts import PROMPTS, PromptOutputError
 
 EXAMPLES = {
+    "job_chat": (
+        {"message": "Run my search", "jobs": [], "profile": {}, "history": []},
+        {
+            "intent": "search",
+            "job_id": None,
+            "feedback": None,
+            "reason": None,
+            "changes": {},
+            "reply": "I'll search now.",
+        },
+        {
+            "intent": "search",
+            "job_id": 5,
+            "feedback": None,
+            "reason": None,
+            "changes": {},
+            "reply": "I'll search now.",
+        },
+    ),
     "job_onboarding": (
         {
             "answer": "weekly",

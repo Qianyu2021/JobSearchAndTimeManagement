@@ -194,3 +194,109 @@ def test_no_reason_creates_inferred_memory_and_rejection_does_not_rescore(engine
     assert [row["text"] for row in agent.get_job_agent_state(1)["memories"]] == [
         "May prefer small teams"
     ]
+
+
+def _intent(kind, **fields):
+    return {
+        "intent": kind,
+        "job_id": None,
+        "feedback": None,
+        "reason": None,
+        "changes": {},
+        "reply": "A chat response.",
+        **fields,
+    }
+
+
+def test_chat_routes_settings_question_feedback_and_search(engine):
+    from app.models import SearchRun
+
+    with Session(engine) as session, session.begin():
+        profile = session.scalar(select(Profile).where(Profile.user_id == 1))
+        profile.job_onboarding_status = "complete"
+        job = session.get(Job, 1)
+        job.score = 60
+        job.meets_requirements = True
+        session.add(
+            Job(
+                id=2,
+                user_id=2,
+                title="Private",
+                company="Another",
+                url="https://private.invalid",
+                score=100,
+                meets_requirements=True,
+            )
+        )
+    llm = FakeLLM(
+        {
+            "job_chat": [
+                _intent("settings", changes={"search_frequency_hours": 168}),
+                _intent("question"),
+                _intent("feedback", job_id=1, feedback="like", reason="remote work"),
+                _intent("search"),
+            ],
+            "job_feedback": [{"memory": "Likes remote", "changes": {}, "reason": None}],
+        }
+    )
+    setting = agent.send_job_message(1, "Search weekly instead", llm=llm)
+    assert setting["adjustment"]["changes"] == {"search_frequency_hours": 168}
+    assert setting["adjustment"]["status"] == "pending"
+    with Session(engine) as session:
+        assert (
+            session.scalar(
+                select(Profile).where(Profile.user_id == 1)
+            ).search_frequency_hours
+            is None
+        )
+
+    answer = agent.send_job_message(1, "Why?", llm=llm)
+    assert answer["message"]["content"] == "A chat response."
+    feedback = agent.send_job_message(
+        1,
+        "I like the Engineer job for remote work",
+        llm=llm,
+        rescore=lambda *_args, **_kwargs: 0,
+    )
+    assert feedback["feedback"]["memory"]["text"] == "Likes: remote work"
+
+    def search(session, user_id, *, llm):
+        assert user_id == 1
+        session.add(
+            Job(
+                id=3,
+                user_id=1,
+                title="New role",
+                company="Example",
+                url="https://example.invalid/new",
+                years_required="3–5 years",
+                why_picked="Matches Python.",
+                score=90,
+                meets_requirements=True,
+            )
+        )
+        run = SearchRun(user_id=user_id, status="completed", counts={"matched": 1})
+        session.add(run)
+        return run
+
+    found = agent.send_job_message(1, "Run search now", llm=llm, search=search)
+    assert found["search"]["new_matches"] == 1
+    assert [job["id"] for job in found["search"]["top_matches"]] == [3]
+    text = found["message"]["content"]
+    assert (
+        "https://example.invalid/new" in text
+        and "3–5 years" in text
+        and "Matches Python." in text
+    )
+    assert "Private" not in text
+    assert len(agent.get_job_agent_state(1)["messages"]) == 8
+    assert agent.get_job_agent_state(2)["messages"] == []
+    starting_context = json.loads(llm.calls[0].messages[-1]["content"])
+    assert [job["id"] for job in starting_context["jobs"]] == [1]
+
+
+def test_chat_starts_onboarding_without_classifying_an_interview_answer(engine):
+    llm = FakeLLM({"job_onboarding": [{"changes": {"search_frequency_hours": None}}]})
+    response = agent.send_job_message(1, "Only when I ask", llm=llm)
+    assert response["onboarding"]["fields"] == ["target_titles"]
+    assert response["onboarding"]["draft"] == {"search_frequency_hours": None}
