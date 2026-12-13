@@ -6,6 +6,60 @@ import pytest
 from app.prompts import PROMPTS, PromptOutputError
 
 EXAMPLES = {
+    "planner_availability": (
+        {"answer": "Mondays 9 to 10, UTC", "current": {}},
+        {
+            "timezone": "UTC",
+            "weekly_hours": {"mon": [["09:00", "10:00"]]},
+            "study_blocks": {},
+            "commitments": {},
+        },
+        {
+            "timezone": "Nowhere",
+            "weekly_hours": {},
+            "study_blocks": {},
+            "commitments": {},
+        },
+    ),
+    "planner_override": (
+        {"message": "Only 2 to 3 today", "today": "2026-12-14"},
+        {
+            "date": "2026-12-14",
+            "weekly_hours": [["14:00", "15:00"]],
+            "study_blocks": None,
+            "commitments": None,
+        },
+        {
+            "date": "2026-12-14",
+            "weekly_hours": [["15:00", "14:00"]],
+            "study_blocks": None,
+            "commitments": None,
+        },
+    ),
+    "planner_intake": (
+        {"message": "Study for half an hour", "today": "2026-12-14"},
+        {
+            "tasks": [
+                {
+                    "title": "Study",
+                    "kind": "study",
+                    "minutes": 30,
+                    "priority": 0,
+                    "deadline": None,
+                }
+            ]
+        },
+        {"tasks": []},
+    ),
+    "planner_edit": (
+        {
+            "message": "Drop my task",
+            "today": "2026-12-14",
+            "tasks": [{"id": 1, "minutes": 30}],
+        },
+        {"task_id": 1, "action": "drop", "date": None, "start": None, "minutes": None},
+        {"task_id": 2, "action": "drop", "date": None, "start": None, "minutes": None},
+    ),
     "careers_jobs": (
         {"page_text": "A new role", "url": "https://example.invalid"},
         {

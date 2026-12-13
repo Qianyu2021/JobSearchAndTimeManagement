@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -65,6 +66,47 @@ class JobScore(Output):
     sponsorship: Literal["offered", "not_offered", "unknown"]
 
 
+Clock = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+Priority = Annotated[int, Field(ge=0, le=3)]
+Minutes = Annotated[int, Field(gt=0)]
+Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+Windows = list[tuple[Clock, Clock | Literal["24:00"]]]
+
+
+class PlannerAvailability(Output):
+    timezone: str
+    weekly_hours: dict[Weekday, Windows]
+    study_blocks: dict[Weekday, Windows]
+    commitments: dict[Weekday, Windows]
+
+
+class PlannerOverride(Output):
+    date: date
+    weekly_hours: Windows | None
+    study_blocks: Windows | None
+    commitments: Windows | None
+
+
+class IntakeTask(Output):
+    title: NonemptyText
+    kind: Literal["work", "study"]
+    minutes: Minutes
+    priority: Priority
+    deadline: date | None
+
+
+class PlannerIntake(Output):
+    tasks: Annotated[list[IntakeTask], Field(min_length=1)]
+
+
+class PlannerEdit(Output):
+    task_id: Annotated[int, Field(gt=0)]
+    action: Literal["move", "shorten", "drop"]
+    date: date | None
+    start: Clock | None
+    minutes: Minutes | None
+
+
 def validate(output: dict, schema: type[Output]) -> dict:
     try:
         return schema.model_validate_json(json.dumps(output)).model_dump(mode="json")
@@ -74,8 +116,8 @@ def validate(output: dict, schema: type[Output]) -> dict:
         )
         fields = [
             f"{'.'.join(map(str, issue['loc']))}: {issue['type']}"
-            if issue["type"] != "extra_forbidden"
-            else "unexpected field"
+            if issue["type"] not in {"extra_forbidden", "literal_error"}
+            else "unexpected field or value"
             for issue in issues[:8]
         ]
         raise PromptOutputError("; ".join(fields)) from None
@@ -98,6 +140,72 @@ def check_funding_news(output: dict, inputs: dict) -> dict:
 
 def check_score_job(output: dict, inputs: dict) -> dict:
     return validate(output, JobScore)
+
+
+def _check_windows(groups):
+    for windows in groups:
+        for start, end in windows:
+            if start >= end:
+                raise PromptOutputError(
+                    "Each time block must end after it starts; split at midnight"
+                )
+
+
+def check_planner_availability(output: dict, inputs: dict) -> dict:
+    checked = validate(output, PlannerAvailability)
+    try:
+        ZoneInfo(checked["timezone"])
+    except (ZoneInfoNotFoundError, ValueError):
+        raise PromptOutputError(
+            "Use an IANA time zone such as America/New_York"
+        ) from None
+    _check_windows(
+        w
+        for key in ("weekly_hours", "study_blocks", "commitments")
+        for w in checked[key].values()
+    )
+    return checked
+
+
+def check_planner_override(output: dict, inputs: dict) -> dict:
+    checked = validate(output, PlannerOverride)
+    windows = [checked[key] for key in ("weekly_hours", "study_blocks", "commitments")]
+    if all(block is None for block in windows):
+        raise PromptOutputError("Specify at least one change to the day")
+    if date.fromisoformat(checked["date"]) < date.fromisoformat(inputs["today"]):
+        raise PromptOutputError("Choose today or a later date")
+    _check_windows(block for block in windows if block is not None)
+    return checked
+
+
+def check_planner_intake(output: dict, inputs: dict) -> dict:
+    return validate(output, PlannerIntake)
+
+
+def check_planner_edit(output: dict, inputs: dict) -> dict:
+    checked = validate(output, PlannerEdit)
+    task = next(
+        (item for item in inputs["tasks"] if item["id"] == checked["task_id"]), None
+    )
+    if task is None:
+        raise PromptOutputError("Choose one of the supplied task IDs")
+    action = checked["action"]
+    at = checked["date"]
+    start = checked["start"]
+    minutes = checked["minutes"]
+    if action == "move" and (start is None or minutes is not None):
+        raise PromptOutputError("A move needs a start time but no duration")
+    if action == "shorten" and (minutes is None or minutes >= task["minutes"]):
+        raise PromptOutputError(
+            "A shortened duration must be smaller than the current duration"
+        )
+    if action != "move" and (at is not None or start is not None):
+        raise PromptOutputError("Only moves may set a date or start")
+    if action == "drop" and minutes is not None:
+        raise PromptOutputError("Dropping a task does not set its duration")
+    if at is not None and at < inputs["today"]:
+        raise PromptOutputError("Choose today or a later date")
+    return checked
 
 
 @dataclass(frozen=True)
@@ -149,5 +257,36 @@ PROMPTS = {
         JobScore,
         check_score_job,
         frozenset({"job", "profile", "resume", "memories"}),
+    ),
+    "planner_availability": Prompt(
+        "Turn the interview answer into a complete weekly grid using mon through sun. "
+        "Use local HH:MM blocks, IANA time zones, and 24:00 only as an end. "
+        "Keep unchanged values from current; do not invent unknown availability.",
+        PlannerAvailability,
+        check_planner_availability,
+        frozenset({"answer", "current"}),
+    ),
+    "planner_override": Prompt(
+        "Parse a one-day change to availability, study time, or commitments. "
+        "Resolve relative dates against today. Use null for unchanged fields, "
+        "an empty list to clear an override category, and local HH:MM for new blocks.",
+        PlannerOverride,
+        check_planner_override,
+        frozenset({"message", "today"}),
+    ),
+    "planner_intake": Prompt(
+        "Turn the requested to-dos into tasks. Resolve relative deadlines against today. "
+        "Use null for no deadline, 0 for ordinary priority and 3 for urgent. "
+        "Estimate positive minutes if missing and mark learning tasks study.",
+        PlannerIntake,
+        check_planner_intake,
+        frozenset({"message", "today"}),
+    ),
+    "planner_edit": Prompt(
+        "Parse one move, shorten, or drop request for one of the supplied tasks. "
+        "Use its ID, null for unchanged fields, and resolve relative dates against today.",
+        PlannerEdit,
+        check_planner_edit,
+        frozenset({"message", "today", "tasks"}),
     ),
 }
