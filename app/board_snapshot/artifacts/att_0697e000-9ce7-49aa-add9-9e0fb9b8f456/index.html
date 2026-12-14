@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimating Workload with SQL: Totals by Lane</title><style>
+*{box-sizing:border-box}body{background:#10111d;color:#f8f4e9;font:17px/1.6 system-ui;margin:auto;max-width:820px;padding:6vw}
+h1{font-size:clamp(2.5rem,7vw,5rem);line-height:1;letter-spacing:-.055em}h2{line-height:1.2;font-size:1.5rem}
+small,a,summary{color:#c5afff}section{border-top:1px solid #545269;padding:1.5rem 0}pre{overflow:auto;background:#232532;color:#acedd3;padding:1rem}
+summary{cursor:pointer}p{max-width:65ch}</style><main><small>THE 25TH HOUR / PRACTICE LAB</small>
+<h1>Estimating Workload with SQL: Totals by Lane</h1><p>This 55-minute practice block teaches you to estimate workload by adding up minutes in a small table. You need no internet access or outside resources, only any SQL engine such as SQLite. Start by creating the table and loading the sample rows:
+
+CREATE TABLE work(task TEXT, lane TEXT, minutes INTEGER);
+INSERT INTO work(task, lane, minutes) VALUES
+(&#x27;search&#x27;,&#x27;agent&#x27;,75),
+(&#x27;resume&#x27;,&#x27;agent&#x27;,60),
+(&#x27;setup&#x27;,&#x27;agent&#x27;,120),
+(&#x27;practice&#x27;,&#x27;human&#x27;,55),
+(&#x27;rehearsal&#x27;,&#x27;human&#x27;,35),
+(&#x27;review&#x27;,&#x27;human&#x27;,15);
+
+Each row is one task. The lane column says whether an agent or a human does it, and minutes is the estimated time. You will write three SELECT queries in order: the total workload, the agent workload, and the human workload. With the sample data the answers are 360, 255, and 105. Every query calculates its answer from the table, so it stays correct when you edit the data. Suggested pacing: 5 minutes for setup, 15 minutes per exercise, and 5 minutes to review. This block is human practice time, so do the work yourself. The practice and review rows stand for time that should stay with a person.</p>
+<p>Save this page and <a href="worksheet.sql" download>download the editable worksheet</a>. Run it offline in a fresh SQLite database with <code>sqlite3 :memory: &lt; worksheet.sql</code>. Try each exercise before revealing its solution.</p>
+<details><summary>Inspect the six illustrative records</summary><pre>CREATE TABLE work(task TEXT, lane TEXT, minutes INTEGER);
+INSERT INTO work VALUES
+(&#x27;search&#x27;, &#x27;agent&#x27;, 75),
+(&#x27;resume&#x27;, &#x27;agent&#x27;, 60),
+(&#x27;setup&#x27;, &#x27;agent&#x27;, 120),
+(&#x27;practice&#x27;, &#x27;human&#x27;, 55),
+(&#x27;rehearsal&#x27;, &#x27;human&#x27;, 35),
+(&#x27;review&#x27;, &#x27;human&#x27;, 15);
+</pre></details>
+<section><small>EXERCISE 01</small><h2>Exercise 1: Write a SELECT query that returns the total estimated minutes across all tasks as a single integer.</h2><p>Use an aggregate function that adds up a column across every row. You do not need a WHERE clause.</p><details><summary>Reveal reference query</summary><pre>SELECT COALESCE(SUM(minutes), 0) AS total_minutes FROM work</pre><p>SUM(minutes) adds the minutes value from every row: 75 + 60 + 120 + 55 + 35 + 15 = 360. COALESCE turns the result into 0 when the table is empty, because SUM returns NULL when there are no rows. The query reads the data each time it runs, so it updates automatically when rows change. Hands-on challenge: run INSERT INTO work VALUES (&#x27;notes&#x27;,&#x27;human&#x27;,10); and rerun the query. Confirm that it now returns 370. Then run DELETE FROM work WHERE task = &#x27;notes&#x27;; and confirm that it returns 360 again.</p></details></section><section><small>EXERCISE 02</small><h2>Exercise 2: Write a SELECT query that returns the total estimated minutes for the agent lane only, as a single integer.</h2><p>Start from your Exercise 1 query and add a WHERE clause that keeps only rows whose lane is &#x27;agent&#x27;.</p><details><summary>Reveal reference query</summary><pre>SELECT COALESCE(SUM(minutes), 0) AS agent_minutes FROM work WHERE lane = &#x27;agent&#x27;</pre><p>The WHERE clause filters the table down to the search, resume, and setup rows before SUM runs, so the result is 75 + 60 + 120 = 255. The filter checks the lane value rather than task names, so a new agent task is counted with no change to the query. Hands-on challenge: run UPDATE work SET minutes = 90 WHERE task = &#x27;setup&#x27;; and predict the new agent total before you rerun the query (it should be 225). Then confirm that the Exercise 1 total dropped by the same 30 minutes, to 330. Restore the data with UPDATE work SET minutes = 120 WHERE task = &#x27;setup&#x27;;</p></details></section><section><small>EXERCISE 03</small><h2>Exercise 3: Write a SELECT query that returns the total estimated minutes for the human lane only, as a single integer.</h2><p>Change only the value in the WHERE clause from Exercise 2. Check your answer: agent minutes plus human minutes should equal the total.</p><details><summary>Reveal reference query</summary><pre>SELECT COALESCE(SUM(minutes), 0) AS human_minutes FROM work WHERE lane = &#x27;human&#x27;</pre><p>This query keeps the practice, rehearsal, and review rows, so the result is 55 + 35 + 15 = 105. It is a useful cross-check: 255 agent minutes + 105 human minutes = 360 total minutes, which matches Exercise 1. If the parts do not add up to the total, some row has a lane value that is neither &#x27;agent&#x27; nor &#x27;human&#x27;, such as a typo or different capitalization. Hands-on challenge: run INSERT INTO work VALUES (&#x27;debrief&#x27;,&#x27;Human&#x27;,20); with a capital H and rerun all three queries. The total becomes 380, but the human total stays at 105. Fix the row with UPDATE work SET lane = &#x27;human&#x27; WHERE task = &#x27;debrief&#x27;; and confirm that the human total becomes 125 and the parts add up to the total again. Finish by running DELETE FROM work WHERE task = &#x27;debrief&#x27;; to restore the original data.</p></details></section></main></html>

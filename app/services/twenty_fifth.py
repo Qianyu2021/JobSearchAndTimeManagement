@@ -32,6 +32,10 @@ TIMEZONE = "America/Los_Angeles"
 GAP = 5
 WINDOW = ("18:00", "20:00")  # Illustrative 120-minute evening of human time.
 PLOT_TWIST_MINUTES = 30
+# Deployed (serverless) copies have no Board CLI or login: they serve a read-only export of
+# the real Board threads, made locally by scripts/snapshot_board.py, and say so in the UI.
+SNAPSHOT_DIR = Path(__file__).parents[1] / "board_snapshot"
+SNAPSHOT = os.environ.get("BOARD_MODE") == "snapshot"
 ATTACHMENT_ID = re.compile(r"^att_[0-9a-f-]{36}$")
 TASK_ID = re.compile(r"^msg_[0-9a-f-]{36}_\d+$")
 
@@ -100,6 +104,8 @@ def load_state() -> dict:
     state.setdefault("approved", False)
     state.setdefault("plot_twist", False)
     state.setdefault("board", dict(SEEDED_LINKS))
+    if SNAPSHOT:
+        state["board"] = snapshot_index()["board"]
     state.setdefault("events", [])
     return state
 
@@ -159,7 +165,16 @@ class BoardError(RuntimeError):
     pass
 
 
+def snapshot_index() -> dict:
+    return json.loads((SNAPSHOT_DIR / "index.json").read_text())
+
+
 def _board(*args: str, timeout: int = 30) -> str:
+    if SNAPSHOT:
+        raise BoardError(
+            "This deployment shows a read-only Vercel Board snapshot. Delegation creates "
+            "real Board tasks only from the local app with an authenticated Board CLI."
+        )
     cmd = ["vercel", "board", *args, "--scope", SCOPE]
     try:
         done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
@@ -179,6 +194,8 @@ def read_task(task_id: str, *, max_age: float = 8.0) -> dict:
     hit = _cache.get(task_id)
     if hit and clock.monotonic() - hit[0] < max_age:
         return hit[1]
+    if SNAPSHOT:
+        return json.loads((SNAPSHOT_DIR / f"{task_id}.json").read_text())
     data = json.loads(_board("read", task_id, "--json"))
     _cache[task_id] = (clock.monotonic(), data)
     return data
@@ -273,6 +290,9 @@ def download_attachment(att_id: str, task_ids: list[str]) -> tuple[Path, str]:
     for tid in task_ids:
         for att in lane_status(tid).get("attachments", []):
             if att.get("id") == att_id:
+                if SNAPSHOT:
+                    target = SNAPSHOT_DIR / "artifacts" / att_id / Path(att["name"]).name
+                    return target, att.get("type") or "application/octet-stream"
                 cache = STORE.parent / "artifacts" / att_id
                 cache.mkdir(parents=True, exist_ok=True)
                 target = cache / Path(att["name"]).name
@@ -319,6 +339,7 @@ def mission(day: date, *, refresh_board: bool = True) -> dict:
     events.sort(key=lambda e: e["at"] or "9999")
     return {
         "approved": state["approved"],
+        "snapshot": snapshot_index()["taken_at"] if SNAPSHOT else None,
         "plot_twist": state["plot_twist"],
         "tasks": tasks,
         "before": before,

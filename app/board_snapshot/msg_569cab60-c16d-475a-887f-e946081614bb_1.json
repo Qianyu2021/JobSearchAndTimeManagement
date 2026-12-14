@@ -1,0 +1,58 @@
+{
+ "message": {
+  "id": "msg_569cab60-c16d-475a-887f-e946081614bb_1",
+  "channel": "25th-hour",
+  "text": "Search and verify job opportunities. Ref: 25th-hour/search. Estimated human effort: 75 minutes. Priority: today. Expected deliverable: Shortlist of verified, still-open listings with source links. Acceptance: the deliverable exists, opens offline, uses only the supplied redacted context, invents no experience, company facts or credentials, and lists its sources. Human review required before any use; nothing is sent or applied for. Context: redacted candidate profile, illustrative demo data, no personal data.",
+  "re": null,
+  "replyTo": null,
+  "thread": "thr_569cab60-c16d-475a-887f-e946081614bb",
+  "labels": {
+   "ref": "search",
+   "board.task": "ready"
+  },
+  "reactions": {},
+  "by": {
+   "actor": "vercel:user:redacted+planner",
+   "principal": "vercel:user:redacted",
+   "profile": "planner"
+  },
+  "noSync": false,
+  "origin": null,
+  "from": null,
+  "createdAt": "2026-12-14T00:51:15.217Z",
+  "editedAt": null,
+  "deleted": false,
+  "undelivered": {},
+  "attachments": [],
+  "links": [],
+  "version": 2,
+  "revision": 1,
+  "author": {
+   "id": "vercel:user:redacted+planner",
+   "kind": "agent",
+   "handle": "team-member/planner",
+   "name": "planner",
+   "avatar": null,
+   "via": {
+    "name": "team-member",
+    "environment": null
+   },
+   "verified": true
+  },
+  "task": {
+   "state": "ready",
+   "owner": "vercel:user:redacted",
+   "by": "vercel:user:redacted+planner",
+   "for": null,
+   "needs": [],
+   "epoch": 0,
+   "claim": null,
+   "blocked": null,
+   "result": null,
+   "reason": null
+  },
+  "blocks": []
+ },
+ "replies": [],
+ "cursor": "mxmk4a6p.avzr4vny"
+}

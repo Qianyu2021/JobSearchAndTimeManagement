@@ -13,6 +13,7 @@
       <strong class="{{ 'green' if mission.approved and M.unscheduled == 0 else 'red' }}">{{ hhmm(M.human if mission.approved else M.total) }}</strong></div>
     <div class="h25-counter"><span>AI execution</span><strong class="violet">{{ hhmm(M.delegated if mission.approved else 0) }}</strong></div>
   </div>
+  {% if mission.snapshot %}<p class="h25-warn">Read-only Vercel Board snapshot taken {{ mission.snapshot }} from the real <code>25th-hour</code> channel. Live delegation runs from the local app with an authenticated Board CLI.</p>{% endif %}
   <p class="h25-note">Illustrative seed backlog · estimates in minutes · scheduled by the existing JobPilot planner</p>
 
   {% if not mission.approved %}
