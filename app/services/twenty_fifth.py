@@ -45,7 +45,7 @@ HUMAN, AGENT, HYBRID = "human", "agent", "hybrid"
 # practice, interviews, decisions, personal commitments or final approval.
 RULES = (
     (HUMAN, ("practice", "interview", "rehearsal", "decide", "decision", "approve",
-             "review", "personal", "sign")),
+             "review", "personal", "sign off")),
     (HYBRID, ("resume", "résumé", "cover letter", "application")),
     (AGENT, ("search", "verify", "research", "prepare", "draft", "build", "collect",
              "summarize", "set up", "environment")),
@@ -64,6 +64,7 @@ class DemoTask:
     minutes: int
     priority: int
     deliverable: str = ""
+    night: bool = False  # Safe for the unattended night-shift worker (no personal data).
 
 
 # ILLUSTRATIVE seed backlog (section 5 of the brief); labelled as such in the UI.
@@ -74,7 +75,16 @@ DEMO_TASKS = (
              "Tailored résumé draft with requirement-to-evidence table"),
     DemoTask("setup", "Prepare a practical learning environment", 120, 4,
              "Offline SQL practice kit: dataset, exercises, checked answers"),
+    DemoTask("flashcards", "Build SQL window-function flashcards", 45, 4,
+             "Offline HTML flashcard deck with answers", night=True),
+    DemoTask("star", "Draft a STAR answer worksheet", 40, 4,
+             "Offline HTML worksheet with STAR prompts and a worked generic example", night=True),
+    DemoTask("sysdesign", "Build a 7-day system design study plan", 50, 4,
+             "Offline HTML day-by-day study plan with practice prompts", night=True),
+    DemoTask("companies", "Research checklist for target companies", 30, 4,
+             "Offline HTML checklist of what to verify about an employer", night=True),
     DemoTask("practice", "Hands-on skill practice", 55, 3),
+    DemoTask("mock", "Mock interview with a mentor", 45, 1),
     DemoTask("rehearsal", "Interview rehearsal", 35, 1),
     DemoTask("review", "Review final outputs", 15, 2),
 )
@@ -211,9 +221,18 @@ def create_task(task: DemoTask) -> str:
         "Human review required before any use; nothing is sent or applied for. "
         "Context: redacted candidate profile, illustrative demo data, no personal data."
     )
+    if task.night:
+        brief = (
+            f"{task.title}. Ref: 25th-hour/{task.key}. Estimated human effort: {task.minutes} "
+            f"minutes. Expected deliverable: {task.deliverable}, as one self-contained "
+            "index.html that opens offline. Acceptance: file exists and renders, no external "
+            "URLs, no personal data, generic content only, includes the task topic. "
+            "Inspector verifies before morning review; the human reviews it in the morning."
+        )
+    labels = ["--label", f"ref={task.key}"] + (["--label", "night=1"] if task.night else [])
     out = _board(
-        "tasks", "create", CHANNEL, brief, "--as", "planner",
-        "--label", f"ref={task.key}", "--idempotency-key", f"25th-hour-{task.key}-v1",
+        "tasks", "create", CHANNEL, brief, "--as", "planner", *labels,
+        "--idempotency-key", f"25th-hour-{task.key}-v1",
     )
     found = re.search(r"msg_[0-9a-f-]{36}_\d+", out)
     if not found:

@@ -28,19 +28,22 @@ def test_classification_keeps_learning_and_approval_human():
     lanes = {t.key: hour.classify(t.title) for t in hour.DEMO_TASKS}
     assert lanes == {
         "search": "agent", "resume": "hybrid", "setup": "agent",
-        "practice": "human", "rehearsal": "human", "review": "human",
+        "flashcards": "agent", "star": "agent", "sysdesign": "agent", "companies": "agent",
+        "practice": "human", "mock": "human", "rehearsal": "human", "review": "human",
     }
     assert hour.classify("Attend interview with Acme") == "human"
     assert hour.classify("Something unknown") == "human"
+    assert hour.classify("Build a system design plan") == "agent"
+    assert hour.classify("Sign off the offer letter") == "human"
 
 
-def test_before_plan_overdraws_and_after_plan_fits():
+def test_before_plan_overdraws_and_after_plan_carries_honestly():
     m = hour.mission(DAY, refresh_board=False)
-    assert (m["metrics"]["total"], m["metrics"]["delegated"], m["metrics"]["human"]) == (360, 255, 105)
-    assert m["metrics"]["overdraft"] == 240
+    assert (m["metrics"]["total"], m["metrics"]["delegated"], m["metrics"]["human"]) == (570, 420, 150)
+    assert m["metrics"]["overdraft"] == 450
     assert m["before"]["unscheduled"]
     assert [s["key"] for s in m["after"]["scheduled"]] == ["practice", "review", "rehearsal"]
-    assert m["after"]["unscheduled"] == []
+    assert [s["key"] for s in m["after"]["unscheduled"]] == ["mock"]
     assert m["after"]["scheduled"][0]["start"] == "18:00"
     assert m["after"]["scheduled"][-1]["end"] <= "20:00"
 
@@ -49,17 +52,17 @@ def test_plot_twist_replans_honestly():
     hour.plot_twist(True)
     m = hour.mission(DAY, refresh_board=False)
     assert m["available"] == 90
-    assert [s["key"] for s in m["after"]["unscheduled"]] == ["rehearsal"]
+    assert [s["key"] for s in m["after"]["unscheduled"]] == ["mock", "rehearsal"]
     assert m["after"]["scheduled"][0]["start"] == "18:30"
 
 
 def test_approve_creates_board_tasks_once(store):
     first = hour.approve()
-    assert sorted(first["created"]) == ["resume", "search", "setup"]
+    assert sorted(first["created"]) == ["companies", "flashcards", "resume", "search", "setup", "star", "sysdesign"]
     second = hour.approve()
     assert second["created"] == []
     creates = [c for c in store if c[:2] == ("tasks", "create")]
-    assert len(creates) == 3
+    assert len(creates) == 7
     assert all("--as" in c and "planner" in c and "--idempotency-key" in c for c in creates)
 
 

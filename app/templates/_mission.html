@@ -19,12 +19,15 @@
   {% if not mission.approved %}
   <div class="h25-overdraft">
     <p class="h25-alarm">TIME OVERDRAFT DETECTED <b>−{{ hhmm(M.overdraft) }}</b></p>
+    <p class="h25-clash">You need <b class="red">{{ M.total // 60 }}h {{ M.total % 60 }}m</b>. You have <b class="green">{{ M.available // 60 }}h {{ M.available % 60 }}m</b>.
+      <span class="h25-x">{{ '%.1f' % (M.total / M.available) }}× OVERBOOKED</span></p>
     <div class="h25-track" style="--total: {{ M.total }}; --avail: {{ M.available }}">
       <div class="h25-boundary"><span>{{ hhmm(M.available) }} available</span></div>
+      {% set ns = namespace(at=0) %}
       {% for t in mission.tasks %}
-      <div class="h25-block lane-{{ t.lane }}" data-key="{{ t.key }}" style="--m: {{ t.minutes }}" title="{{ t.title }} · {{ t.minutes }} min">
-        <b>{{ t.title }}</b><small>{{ t.minutes }}m</small>
-      </div>
+      <div class="h25-block lane-{{ t.lane }}{{ ' over' if ns.at >= M.available }}" data-key="{{ t.key }}" style="--m: {{ t.minutes }}" title="{{ t.title }} · {{ t.minutes }} min">
+        <b>{{ t.title }}</b><small>{{ t.minutes }}m{{ ' · DOESN\'T FIT' if ns.at >= M.available }}</small>
+      </div>{% set ns.at = ns.at + t.minutes %}
       {% endfor %}
     </div>
     <p class="h25-sub">Planner fit {{ mission.before.scheduled | length }} of {{ mission.tasks | length }} tasks. {{ mission.before.unscheduled | length }} cannot fit: {{ mission.before.unscheduled | map(attribute='title') | join(', ') }}.</p>
@@ -92,6 +95,23 @@
     <div><span>Human review</span><b>{{ M.review }}m</b></div>
     <div><span>Unscheduled</span><b class="{{ 'red' if M.unscheduled else '' }}">{{ M.unscheduled }}m</b></div>
   </div>
+
+  <section class="h25-morning">
+    <p class="h25-brand">GOOD MORNING<span>.</span></p>
+    <h3>While you slept, {{ done | length }} deliverable{{ '' if done | length == 1 else 's' }} passed inspection.</h3>
+    <ol class="h25-review">
+      {% for lane in done %}
+      <li><span class="pill green">VERIFIED</span><b>{{ lane.title }}</b>
+        <em>saved ~{{ lane.minutes }}m · Droid {{ '%.0fs' % lane.status.factory_seconds if lane.status.factory_seconds else '' }}</em>
+        {% for a in lane.status.attachments %}<a href="{{ url_for('twenty_fifth_artifact', att_id=a.id) }}" target="_blank" rel="noopener">{{ a.name }}</a>{% endfor %}
+        <a href="{{ url_for('black_box', task_id=lane.board_id) }}">board trail</a></li>
+      {% endfor %}
+      {% for lane in mission.lanes if not lane.status.verified %}
+      <li class="pending"><span class="pill">{{ lane.status.label | upper }}</span><b>{{ lane.title }}</b><em>not ready for review</em></li>
+      {% endfor %}
+    </ol>
+    <p class="h25-sub">Your job this morning: review and approve. Nothing is sent or applied for without you.</p>
+  </section>
 
   {% for lane in done %}
   <section class="h25-delivery">
