@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block scripts %}<link rel="stylesheet" href="{{ url_for('static', path='twenty_fifth.css') }}">{% endblock %}
+{% block content %}
+<section class="h25">
+  <p class="h25-brand">THE BLACK BOX<span>.</span></p>
+  <p class="h25-sub">Live from Vercel Board · channel <code>{{ channel }}</code> · task <code>{{ status.id }}</code> · state <b>{{ status.state }}</b> ({{ status.label }})</p>
+  <h3 class="h25-h">Original brief (planner)</h3>
+  <blockquote class="h25-brief">{{ status.brief }}</blockquote>
+  <h3 class="h25-h">Lifecycle</h3>
+  <ol class="h25-blackbox-list">
+    {% for e in status.events %}<li><time>{{ e.at or '' }}</time><b>{{ e.by }}</b><span>{{ e.text }}</span></li>{% endfor %}
+  </ol>
+  {% if status.attachments %}
+  <h3 class="h25-h">Evidence</h3>
+  <ul>{% for a in status.attachments %}<li><a href="{{ url_for('twenty_fifth_artifact', att_id=a.id) }}" target="_blank" rel="noopener">{{ a.name }}</a> · posted by {{ a.by }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if status.factory_session %}<p class="h25-ok">Factory Droid session <code>{{ status.factory_session }}</code></p>{% endif %}
+  <h3 class="h25-h">Inspect it yourself</h3>
+  <pre class="h25-brief">vercel board read {{ status.id }} --scope {{ scope }}
+npx @vercel/board@latest inspect --scope {{ scope }}</pre>
+  <p class="h25-sub">Board access stays with your own <code>vercel login</code>; this page never exposes Board credentials.</p>
+  <a class="h25-ghost" href="{{ url_for('today') }}">← Mission Control</a>
+</section>
+{% endblock %}

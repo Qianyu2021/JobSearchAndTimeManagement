@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% block scripts %}<link rel="stylesheet" href="{{ url_for('static', path='twenty_fifth.css') }}"><script defer src="{{ url_for('static', path='twenty_fifth.js') }}"></script>{% endblock %}
 {% from "day.html" import day_timeline with context %}
 {% block content %}
+{% include "_mission.html" %}
 <div class="dashboard">
   <div>{{ day_timeline(day_label, timezone, timeline, unscheduled, study_labels) }}</div>
   <div>

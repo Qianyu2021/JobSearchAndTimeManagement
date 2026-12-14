@@ -1,0 +1,127 @@
+{% macro hhmm(m) %}{{ '%02d:%02d' % (m // 60, m % 60) }}{% endmacro %}
+{% set M = mission.metrics %}
+<section class="h25" id="mission-control" data-approved="{{ 'yes' if mission.approved else 'no' }}">
+  <header class="h25-hero">
+    <p class="h25-brand">THE 25TH HOUR<span>.</span></p>
+    <h2 class="h25-title">Your life is not a backlog.</h2>
+    <p class="h25-tag">Steal your time back.</p>
+  </header>
+
+  <div class="h25-counters">
+    <div class="h25-counter"><span>Available time</span><strong class="green">{{ hhmm(M.available) }}</strong></div>
+    <div class="h25-counter"><span>{{ 'Your work' if mission.approved else 'Remaining work' }}</span>
+      <strong class="{{ 'green' if mission.approved and M.unscheduled == 0 else 'red' }}">{{ hhmm(M.human if mission.approved else M.total) }}</strong></div>
+    <div class="h25-counter"><span>AI execution</span><strong class="violet">{{ hhmm(M.delegated if mission.approved else 0) }}</strong></div>
+  </div>
+  <p class="h25-note">Illustrative seed backlog · estimates in minutes · scheduled by the existing JobPilot planner</p>
+
+  {% if not mission.approved %}
+  <div class="h25-overdraft">
+    <p class="h25-alarm">TIME OVERDRAFT DETECTED <b>−{{ hhmm(M.overdraft) }}</b></p>
+    <div class="h25-track" style="--total: {{ M.total }}; --avail: {{ M.available }}">
+      <div class="h25-boundary"><span>{{ hhmm(M.available) }} available</span></div>
+      {% for t in mission.tasks %}
+      <div class="h25-block lane-{{ t.lane }}" data-key="{{ t.key }}" style="--m: {{ t.minutes }}" title="{{ t.title }} · {{ t.minutes }} min">
+        <b>{{ t.title }}</b><small>{{ t.minutes }}m</small>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="h25-sub">Planner fit {{ mission.before.scheduled | length }} of {{ mission.tasks | length }} tasks. {{ mission.before.unscheduled | length }} cannot fit: {{ mission.before.unscheduled | map(attribute='title') | join(', ') }}.</p>
+
+    <h3 class="h25-h">Time heist · proposed split</h3>
+    <ul class="h25-proposal">
+      {% for t in mission.tasks %}
+      <li class="lane-{{ t.lane }}"><span class="pill">{{ 'AI' if t.lane == 'agent' else ('AI + YOU' if t.lane == 'hybrid' else 'YOU') }}</span>
+        <b>{{ t.title }}</b> <em>{{ t.minutes }}m</em><small>{{ t.why }}</small></li>
+      {% endfor %}
+    </ul>
+    <button class="h25-cta" data-25th-approve>UNLOCK THE 25TH HOUR</button>
+    <p class="h25-sub">Approving creates real tasks on the <code>25th-hour</code> Vercel Board channel as <b>planner</b>. Nothing is applied for or sent.</p>
+  </div>
+  {% else %}
+  <p class="h25-reclaimed"><b>{{ M.delegated // 60 }} HOURS {{ M.delegated % 60 }} MINUTES</b> REALLOCATED <small>estimate from original task durations, not measured savings</small></p>
+  {% endif %}
+
+  <div class="h25-lanes">
+    <section class="h25-lane vault">
+      <h3>The Human Vault</h3>
+      {% if mission.approved %}
+      <ol class="h25-sched">
+        {% for s in mission.after.scheduled %}
+        <li><time>{{ s.start }}–{{ s.end }}</time><b>{{ s.title }}</b><em>{{ s.minutes }}m</em></li>
+        {% endfor %}
+        {% for s in mission.after.unscheduled %}
+        <li class="carry"><time>carry over</time><b>{{ s.title }}</b><em>{{ s.minutes }}m · does not fit</em></li>
+        {% endfor %}
+      </ol>
+      <p class="h25-sub">Window {{ '18:30' if mission.plot_twist else '18:00' }}–20:00 {{ 'America/Los_Angeles' }} · 5-min buffers between blocks ·
+        human work {{ M.human }}m · free {{ M.available - (mission.after.scheduled | sum(attribute='minutes')) - 5 * ((mission.after.scheduled | length) - 1 if mission.after.scheduled else 0) }}m</p>
+      <button class="h25-ghost" data-25th-twist="{{ 'false' if mission.plot_twist else 'true' }}">{{ 'UNDO PLOT TWIST' if mission.plot_twist else 'PLOT TWIST · lose 30 minutes' }}</button>
+      {% else %}
+      <p class="h25-sub">Everything is on you. {{ hhmm(M.total) }} of work, {{ hhmm(M.available) }} of time.</p>
+      {% endif %}
+    </section>
+
+    <section class="h25-lane night">
+      <h3>The Night Shift</h3>
+      {% for lane in mission.lanes %}
+      <article class="h25-card {{ lane.status.css }}" data-key="{{ lane.key }}">
+        <header><b>{{ lane.title }}</b><span class="state">{{ lane.status.label }}</span></header>
+        <dl>
+          <dt>Agent</dt><dd>{{ lane.status.holder or ('night-shift' if lane.board_id else '—') }}</dd>
+          <dt>Est. human</dt><dd>{{ lane.minutes }}m</dd>
+          <dt>Board</dt><dd>{% if lane.board_id %}<a href="{{ url_for('black_box', task_id=lane.board_id) }}"><code>{{ lane.board_id[:12] }}…</code></a>{% else %}not created{% endif %}</dd>
+          <dt>Artifacts</dt><dd>{{ lane.status.attachments | length if lane.status.attachments is defined else 0 }}</dd>
+          <dt>Review</dt><dd>{{ 'you approve the draft' if lane.lane == 'hybrid' else 'you check it in final review' }}</dd>
+        </dl>
+        {% if lane.status.css == 'queued' %}<p class="h25-warn">Waiting for a night-shift claim. No persistent worker is running: this stays queued until one claims it.</p>{% endif %}
+        {% if lane.status.factory_seconds %}<p class="h25-ok">Factory Droid {{ lane.status.factory_seconds }}s vs {{ lane.minutes }}m estimated by hand</p>{% endif %}
+      </article>
+      {% endfor %}
+    </section>
+  </div>
+
+  {% set done = mission.lanes | selectattr('status.verified') | list %}
+  <div class="h25-metrics">
+    <div><span>Original human load</span><b>{{ M.total }}m</b></div>
+    <div><span>Planned delegated</span><b class="violet">{{ M.delegated }}m</b></div>
+    <div><span>Remaining human</span><b>{{ M.human }}m</b></div>
+    <div><span>Verified deliverables</span><b class="green">{{ M.verified_count }}</b></div>
+    <div><span>Factory execution</span><b>{{ '%.1fs' % M.factory_seconds if M.factory_seconds else '—' }}</b></div>
+    <div><span>Human review</span><b>{{ M.review }}m</b></div>
+    <div><span>Unscheduled</span><b class="{{ 'red' if M.unscheduled else '' }}">{{ M.unscheduled }}m</b></div>
+  </div>
+
+  {% for lane in done %}
+  <section class="h25-delivery">
+    <h3>The Delivery Room · {{ lane.title }}</h3>
+    <div class="h25-files">
+      {% for a in lane.status.attachments %}
+      <a href="{{ url_for('twenty_fifth_artifact', att_id=a.id) }}" target="_blank" rel="noopener">{{ a.name }} <small>by {{ a.by }}</small></a>
+      {% endfor %}
+    </div>
+    {% for a in lane.status.attachments if a.name.endswith('.html') %}
+    <iframe class="h25-frame" sandbox title="Factory artifact preview" src="{{ url_for('twenty_fifth_artifact', att_id=a.id) }}"></iframe>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <section class="h25-blackbox">
+    <h3>The Black Box</h3>
+    <ol>
+      {% for e in mission.events %}
+      <li><time>{{ e.at[11:16] if e.at else '' }}{{ ' UTC' if e.at else '' }}</time><b>{{ e.by }}</b><span>{{ e.text | truncate(160) }}</span></li>
+      {% else %}<li>No events yet.</li>{% endfor %}
+    </ol>
+    {% for lane in mission.lanes if lane.board_id %}
+    <a class="h25-ghost" href="{{ url_for('black_box', task_id=lane.board_id) }}">OPEN THE BLACK BOX · {{ lane.key }}</a>
+    {% endfor %}
+  </section>
+
+  <section class="h25-finale">
+    <div class="moon" aria-hidden="true"></div>
+    <p>YOU SLEEP.<br>YOUR BACKLOG DOESN'T.</p>
+    <small>{{ M.verified_count }} verified · {{ M.in_flight }} AI task(s) pending · {{ done | length }} artifact set(s) awaiting your review ·
+      no overnight worker is configured: pending tasks stay queued until a night-shift agent claims them.</small>
+  </section>
+</section>

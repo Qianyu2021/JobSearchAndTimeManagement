@@ -10,6 +10,7 @@ from app import ui_fixtures as job_reads
 from app import ui_fixtures as planner_reads
 from app import ui_fixtures as task_actions
 from app.routes.common import CurrentUser, for_user, preview_call, render, require_csrf
+from app.services import twenty_fifth as hour
 from app.ui_fixtures import (
     DEMO_DATE,
     LEARNING_PLANS,
@@ -71,6 +72,7 @@ def today(request: Request, user: CurrentUser):
         user,
         "today.html",
         "Today",
+        mission=hour.mission(DEMO_DATE),
         **day_context(planner_reads.get_day_plan(user.id, DEMO_DATE)),
         study_labels=study_labels(user.id),
         matches=matches,
