@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from app.services import twenty_fifth as hour  # noqa: E402
+from app.services import twenty_fifth as hour
 
 out = hour.SNAPSHOT_DIR
 board = hour.load_state()["board"]
