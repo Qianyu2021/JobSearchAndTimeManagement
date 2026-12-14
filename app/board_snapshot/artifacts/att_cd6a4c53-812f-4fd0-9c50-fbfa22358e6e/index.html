@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Window Functions · Flashcards</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2330;
+    --border: #2a3342;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #7aa2f7;
+    --accent-2: #bb9af7;
+    --good: #9ece6a;
+    --code-bg: #0b0f15;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    padding: 2rem 1.25rem 4rem;
+  }
+  header { max-width: 1100px; margin: 0 auto 1.5rem; }
+  .eyebrow {
+    font-size: .75rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent-2); margin: 0 0 .35rem;
+  }
+  h1 { margin: 0 0 .5rem; font-size: clamp(1.6rem, 3vw, 2.3rem); }
+  .lede { color: var(--muted); margin: 0 0 1.25rem; max-width: 70ch; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: .75rem 1rem;
+  }
+  .toolbar label { cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: .5rem; }
+  .toolbar .hint { color: var(--muted); font-size: .9rem; margin-left: auto; }
+  .legend { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .tag {
+    font-size: .7rem; text-transform: uppercase; letter-spacing: .08em;
+    padding: .15rem .5rem; border-radius: 999px; border: 1px solid var(--border);
+    color: var(--muted); background: var(--panel-2);
+  }
+  .tag.basics { color: var(--accent); border-color: #34466b; }
+  .tag.ranking { color: var(--accent-2); border-color: #4a3a6b; }
+  .tag.offset { color: #e0af68; border-color: #5e4a2a; }
+  .tag.frames { color: var(--good); border-color: #3c5228; }
+  .tag.patterns { color: #f7768e; border-color: #5e2a35; }
+
+  main {
+    max-width: 1100px; margin: 0 auto;
+    display: grid; gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+  .card { position: relative; perspective: 1400px; min-height: 290px; }
+  .card > input { position: absolute; opacity: 0; pointer-events: none; }
+  .card > label { display: block; height: 100%; cursor: pointer; }
+  .inner {
+    position: relative; height: 100%; min-height: 290px;
+    transition: transform .55s cubic-bezier(.2,.7,.2,1);
+    transform-style: preserve-3d;
+  }
+  .face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 14px; border: 1px solid var(--border);
+    padding: 1.1rem 1.2rem 1rem;
+    display: flex; flex-direction: column; gap: .6rem;
+    overflow: auto;
+  }
+  .front { background: linear-gradient(160deg, var(--panel-2), var(--panel)); }
+  .back {
+    background: linear-gradient(160deg, #18202c, #121820);
+    transform: rotateY(180deg);
+    border-color: #34466b;
+  }
+  .meta { display: flex; justify-content: space-between; align-items: center; }
+  .num { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .q { font-size: 1.08rem; font-weight: 600; margin: 0; }
+  .a { margin: 0; font-size: .95rem; }
+  .flip-hint { margin-top: auto; color: var(--muted); font-size: .78rem; }
+  .card > input:checked + label .inner,
+  #show-all:checked ~ main .inner { transform: rotateY(180deg); }
+  .card > input:focus-visible + label .front,
+  .card > input:focus-visible + label .back { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card label:hover .face { border-color: #3d4a60; }
+
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  code { background: var(--code-bg); padding: .05rem .35rem; border-radius: 5px; font-size: .86em; color: #c0caf5; }
+  pre {
+    margin: 0; background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: .6rem .75rem; font-size: .8rem;
+    overflow-x: auto; color: #c0caf5; white-space: pre;
+  }
+  .kw { color: var(--accent-2); }
+  .fn { color: var(--accent); }
+  table.mini { border-collapse: collapse; font-size: .8rem; width: 100%; }
+  table.mini th, table.mini td { border: 1px solid var(--border); padding: .2rem .45rem; text-align: left; }
+  table.mini th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+
+  footer { max-width: 1100px; margin: 2.5rem auto 0; color: var(--muted); font-size: .85rem; }
+  @media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+  @media print {
+    body { background: #fff; color: #000; }
+    .card { break-inside: avoid; }
+    .inner { transform: none !important; }
+    .face { position: static; transform: none; backface-visibility: visible; margin-bottom: .5rem; }
+    .toolbar { display: none; }
+  }
+</style>
+</head>
+<body>
+<input type="checkbox" id="show-all" style="position:absolute;opacity:0;pointer-events:none">
+
+<header>
+  <p class="eyebrow">THE 25TH HOUR · Flashcards</p>
+  <h1>SQL Window Functions</h1>
+  <p class="lede">Twenty cards on <code>OVER()</code>, partitions, ranking, offsets, frames and common query patterns. Click or tap a card (or focus it and press Space) to flip it and see the answer. The examples use standard SQL. Small dialect differences are noted where they matter.</p>
+  <div class="toolbar">
+    <label for="show-all"><span aria-hidden="true">⇄</span> Show / hide all answers</label>
+    <div class="legend">
+      <span class="tag basics">Basics</span>
+      <span class="tag ranking">Ranking</span>
+      <span class="tag offset">Offset</span>
+      <span class="tag frames">Frames</span>
+      <span class="tag patterns">Patterns</span>
+    </div>
+    <span class="hint">Works offline · no scripts</span>
+  </div>
+</header>
+
+<main>
+
+<!-- 1 -->
+<div class="card"><input type="checkbox" id="c1"><label for="c1"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag basics">Basics</span><span class="num">01 / 20</span></div>
+    <p class="q">What is a window function, and how is it different from an aggregate with <code>GROUP BY</code>?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag basics">Answer</span><span class="num">01 / 20</span></div>
+    <p class="a">A window function computes a value over a set of rows related to the current row (its <em>window</em>), but it <strong>keeps every row</strong> in the output. <code>GROUP BY</code> collapses each group into one row.</p>
+<pre><span class="kw">SELECT</span> dept, salary,
+       <span class="fn">AVG</span>(salary) <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> dept) <span class="kw">AS</span> dept_avg
+<span class="kw">FROM</span> employees;</pre>
+  </div>
+</div></label></div>
+
+<!-- 2 -->
+<div class="card"><input type="checkbox" id="c2"><label for="c2"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag basics">Basics</span><span class="num">02 / 20</span></div>
+    <p class="q">Name the three optional parts of an <code>OVER (...)</code> clause, in order.</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag basics">Answer</span><span class="num">02 / 20</span></div>
+    <p class="a">1. <code>PARTITION BY</code>: splits rows into independent groups.<br>2. <code>ORDER BY</code>: orders rows inside each partition.<br>3. Frame clause: <code>ROWS</code> / <code>RANGE</code> / <code>GROUPS BETWEEN ... AND ...</code> limits which rows count.</p>
+<pre><span class="fn">SUM</span>(x) <span class="kw">OVER</span> (
+  <span class="kw">PARTITION BY</span> g
+  <span class="kw">ORDER BY</span> t
+  <span class="kw">ROWS BETWEEN</span> 2 <span class="kw">PRECEDING AND CURRENT ROW</span>)</pre>
+  </div>
+</div></label></div>
+
+<!-- 3 -->
+<div class="card"><input type="checkbox" id="c3"><label for="c3"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag basics">Basics</span><span class="num">03 / 20</span></div>
+    <p class="q">What does an empty <code>OVER ()</code> mean?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag basics">Answer</span><span class="num">03 / 20</span></div>
+    <p class="a">The window is the <strong>entire result set</strong>: one partition, no ordering, every row. It is handy for computing a share of the total.</p>
+<pre><span class="kw">SELECT</span> region, sales,
+       sales * 100.0 / <span class="fn">SUM</span>(sales) <span class="kw">OVER</span> () <span class="kw">AS</span> pct
+<span class="kw">FROM</span> region_sales;</pre>
+  </div>
+</div></label></div>
+
+<!-- 4 -->
+<div class="card"><input type="checkbox" id="c4"><label for="c4"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag basics">Basics</span><span class="num">04 / 20</span></div>
+    <p class="q">Why can't you filter on a window function in <code>WHERE</code>? How do you work around it?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag basics">Answer</span><span class="num">04 / 20</span></div>
+    <p class="a">Window functions are evaluated <em>after</em> <code>WHERE</code>, <code>GROUP BY</code> and <code>HAVING</code>, so they don't exist yet when <code>WHERE</code> runs. Wrap the query in a subquery or CTE and filter outside. Some engines also support <code>QUALIFY</code>.</p>
+<pre><span class="kw">WITH</span> r <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> *, <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> score <span class="kw">DESC</span>) rn
+  <span class="kw">FROM</span> players)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> r <span class="kw">WHERE</span> rn &lt;= 10;</pre>
+  </div>
+</div></label></div>
+
+<!-- 5 -->
+<div class="card"><input type="checkbox" id="c5"><label for="c5"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag ranking">Ranking</span><span class="num">05 / 20</span></div>
+    <p class="q">Scores are 90, 80, 80, 70. What do <code>ROW_NUMBER</code>, <code>RANK</code> and <code>DENSE_RANK</code> return (ordered by score, descending)?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag ranking">Answer</span><span class="num">05 / 20</span></div>
+    <table class="mini">
+      <tr><th>score</th><th>ROW_NUMBER</th><th>RANK</th><th>DENSE_RANK</th></tr>
+      <tr><td>90</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>80</td><td>2</td><td>2</td><td>2</td></tr>
+      <tr><td>80</td><td>3</td><td>2</td><td>2</td></tr>
+      <tr><td>70</td><td>4</td><td>4</td><td>3</td></tr>
+    </table>
+    <p class="a"><code>ROW_NUMBER</code> is always unique (ties are broken arbitrarily). <code>RANK</code> leaves gaps after ties. <code>DENSE_RANK</code> has no gaps.</p>
+  </div>
+</div></label></div>
+
+<!-- 6 -->
+<div class="card"><input type="checkbox" id="c6"><label for="c6"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag ranking">Ranking</span><span class="num">06 / 20</span></div>
+    <p class="q">What does <code>NTILE(4) OVER (ORDER BY x)</code> do with 10 rows?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag ranking">Answer</span><span class="num">06 / 20</span></div>
+    <p class="a">It splits the ordered rows into 4 buckets that are as equal as possible and returns the bucket number (1 to 4). When the rows don't divide evenly, the earlier buckets get the extra rows. With 10 rows the bucket sizes are <strong>3, 3, 2, 2</strong>.</p>
+    <p class="a">Common use: quartiles, deciles and percentile bands.</p>
+  </div>
+</div></label></div>
+
+<!-- 7 -->
+<div class="card"><input type="checkbox" id="c7"><label for="c7"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag ranking">Ranking</span><span class="num">07 / 20</span></div>
+    <p class="q">What is the difference between <code>PERCENT_RANK()</code> and <code>CUME_DIST()</code>?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag ranking">Answer</span><span class="num">07 / 20</span></div>
+    <p class="a"><code>PERCENT_RANK</code> = (rank − 1) / (rows − 1). The range is 0 to 1, and the first row is always 0.</p>
+    <p class="a"><code>CUME_DIST</code> = (rows with a value ≤ the current value) / rows. The range is just above 0 to 1, and the last row is always 1.</p>
+    <p class="a">Both need an <code>ORDER BY</code> in the window.</p>
+  </div>
+</div></label></div>
+
+<!-- 8 -->
+<div class="card"><input type="checkbox" id="c8"><label for="c8"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag ranking">Ranking</span><span class="num">08 / 20</span></div>
+    <p class="q">Why should a <code>ROW_NUMBER()</code> window have a unique (deterministic) <code>ORDER BY</code>?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag ranking">Answer</span><span class="num">08 / 20</span></div>
+    <p class="a">If the sort key has ties, the database may number the tied rows in any order, and that order can change between runs. That makes results like "latest row per group" unstable. Add a tie-breaker column, such as the primary key.</p>
+<pre><span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+  <span class="kw">PARTITION BY</span> user_id
+  <span class="kw">ORDER BY</span> created_at <span class="kw">DESC</span>, id <span class="kw">DESC</span>)</pre>
+  </div>
+</div></label></div>
+
+<!-- 9 -->
+<div class="card"><input type="checkbox" id="c9"><label for="c9"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag offset">Offset</span><span class="num">09 / 20</span></div>
+    <p class="q">What do <code>LAG()</code> and <code>LEAD()</code> do, and what are their three arguments?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag offset">Answer</span><span class="num">09 / 20</span></div>
+    <p class="a"><code>LAG</code> reads a value from an earlier row and <code>LEAD</code> reads one from a later row in the same partition, using the window order. The arguments are <code>(expr, offset = 1, default = NULL)</code>.</p>
+<pre><span class="kw">SELECT</span> day, revenue,
+  revenue - <span class="fn">LAG</span>(revenue, 1, 0)
+            <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> day) <span class="kw">AS</span> delta
+<span class="kw">FROM</span> daily;</pre>
+  </div>
+</div></label></div>
+
+<!-- 10 -->
+<div class="card"><input type="checkbox" id="c10"><label for="c10"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag offset">Offset</span><span class="num">10 / 20</span></div>
+    <p class="q">Gotcha: why does <code>LAST_VALUE(x) OVER (ORDER BY t)</code> often just return the current row's <code>x</code>?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag offset">Answer</span><span class="num">10 / 20</span></div>
+    <p class="a">When a window has an <code>ORDER BY</code> but no frame, the default frame is <code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>. The "last" row of that frame is the current row (or its last tie). Widen the frame:</p>
+<pre><span class="fn">LAST_VALUE</span>(x) <span class="kw">OVER</span> (
+  <span class="kw">ORDER BY</span> t
+  <span class="kw">ROWS BETWEEN UNBOUNDED PRECEDING</span>
+           <span class="kw">AND UNBOUNDED FOLLOWING</span>)</pre>
+  </div>
+</div></label></div>
+
+<!-- 11 -->
+<div class="card"><input type="checkbox" id="c11"><label for="c11"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag offset">Offset</span><span class="num">11 / 20</span></div>
+    <p class="q">What do <code>FIRST_VALUE</code> and <code>NTH_VALUE(x, n)</code> return?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag offset">Answer</span><span class="num">11 / 20</span></div>
+    <p class="a"><code>FIRST_VALUE(x)</code> is <code>x</code> from the first row of the frame. <code>NTH_VALUE(x, n)</code> is <code>x</code> from the n-th row of the frame (counting from 1), or <code>NULL</code> if the frame has fewer than n rows so far.</p>
+    <p class="a">Both depend on the frame, so the default-frame gotcha from the <code>LAST_VALUE</code> card applies to <code>NTH_VALUE</code> too.</p>
+  </div>
+</div></label></div>
+
+<!-- 12 -->
+<div class="card"><input type="checkbox" id="c12"><label for="c12"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag frames">Frames</span><span class="num">12 / 20</span></div>
+    <p class="q">What is the default frame (a) when the window has <code>ORDER BY</code> and (b) when it doesn't?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag frames">Answer</span><span class="num">12 / 20</span></div>
+    <p class="a">(a) <code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>. This gives a running total that includes all peers (rows tied with the current row).</p>
+    <p class="a">(b) The whole partition (<code>UNBOUNDED PRECEDING</code> to <code>UNBOUNDED FOLLOWING</code>).</p>
+  </div>
+</div></label></div>
+
+<!-- 13 -->
+<div class="card"><input type="checkbox" id="c13"><label for="c13"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag frames">Frames</span><span class="num">13 / 20</span></div>
+    <p class="q"><code>ROWS</code> vs <code>RANGE</code> vs <code>GROUPS</code>: how does each one measure the frame?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag frames">Answer</span><span class="num">13 / 20</span></div>
+    <p class="a"><strong>ROWS</strong>: counts physical rows. <code>2 PRECEDING</code> means exactly 2 rows back.</p>
+    <p class="a"><strong>RANGE</strong>: uses the value of the <code>ORDER BY</code> key, so tied rows are included together. <code>INTERVAL '7' DAY PRECEDING</code> means "keys within 7 days".</p>
+    <p class="a"><strong>GROUPS</strong>: counts groups of tied rows. Not every engine supports it.</p>
+  </div>
+</div></label></div>
+
+<!-- 14 -->
+<div class="card"><input type="checkbox" id="c14"><label for="c14"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag frames">Frames</span><span class="num">14 / 20</span></div>
+    <p class="q">Write a 7-row moving average of <code>value</code> ordered by <code>day</code>.</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag frames">Answer</span><span class="num">14 / 20</span></div>
+<pre><span class="kw">SELECT</span> day, value,
+  <span class="fn">AVG</span>(value) <span class="kw">OVER</span> (
+    <span class="kw">ORDER BY</span> day
+    <span class="kw">ROWS BETWEEN</span> 6 <span class="kw">PRECEDING AND CURRENT ROW</span>
+  ) <span class="kw">AS</span> ma_7
+<span class="kw">FROM</span> metrics;</pre>
+    <p class="a">Use <code>ROWS</code> for "the last 7 rows". If days can be missing and you mean "the last 7 calendar days", use <code>RANGE</code> with an interval.</p>
+  </div>
+</div></label></div>
+
+<!-- 15 -->
+<div class="card"><input type="checkbox" id="c15"><label for="c15"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag frames">Frames</span><span class="num">15 / 20</span></div>
+    <p class="q">Running total: why can <code>SUM(amt) OVER (ORDER BY day)</code> give the same value on several rows?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag frames">Answer</span><span class="num">15 / 20</span></div>
+    <p class="a">The default frame is <code>RANGE</code>, so all rows with the same <code>day</code> are peers and are added at once. Each of those rows shows the total after the whole day. For a strict row-by-row total:</p>
+<pre><span class="fn">SUM</span>(amt) <span class="kw">OVER</span> (
+  <span class="kw">ORDER BY</span> day, id
+  <span class="kw">ROWS UNBOUNDED PRECEDING</span>)</pre>
+  </div>
+</div></label></div>
+
+<!-- 16 -->
+<div class="card"><input type="checkbox" id="c16"><label for="c16"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag patterns">Patterns</span><span class="num">16 / 20</span></div>
+    <p class="q">Top-N per group: return the 3 highest-paid employees in each department.</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag patterns">Answer</span><span class="num">16 / 20</span></div>
+<pre><span class="kw">SELECT</span> * <span class="kw">FROM</span> (
+  <span class="kw">SELECT</span> e.*,
+    <span class="fn">DENSE_RANK</span>() <span class="kw">OVER</span> (
+      <span class="kw">PARTITION BY</span> dept
+      <span class="kw">ORDER BY</span> salary <span class="kw">DESC</span>) <span class="kw">AS</span> r
+  <span class="kw">FROM</span> employees e
+) t <span class="kw">WHERE</span> r &lt;= 3;</pre>
+    <p class="a">Use <code>ROW_NUMBER</code> for exactly 3 rows per group, or <code>DENSE_RANK</code> / <code>RANK</code> to keep ties.</p>
+  </div>
+</div></label></div>
+
+<!-- 17 -->
+<div class="card"><input type="checkbox" id="c17"><label for="c17"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag patterns">Patterns</span><span class="num">17 / 20</span></div>
+    <p class="q">Deduplicate: keep only the most recent row for each <code>email</code>.</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag patterns">Answer</span><span class="num">17 / 20</span></div>
+<pre><span class="kw">WITH</span> ranked <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> *, <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+    <span class="kw">PARTITION BY</span> email
+    <span class="kw">ORDER BY</span> updated_at <span class="kw">DESC</span>, id <span class="kw">DESC</span>) <span class="kw">AS</span> rn
+  <span class="kw">FROM</span> contacts)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> ranked <span class="kw">WHERE</span> rn = 1;</pre>
+  </div>
+</div></label></div>
+
+<!-- 18 -->
+<div class="card"><input type="checkbox" id="c18"><label for="c18"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag patterns">Patterns</span><span class="num">18 / 20</span></div>
+    <p class="q">Gaps and islands: how do you group consecutive dates into streaks?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag patterns">Answer</span><span class="num">18 / 20</span></div>
+    <p class="a">Subtract a row number from the date. Within a run of consecutive days the difference stays constant, so it works as a group key.</p>
+<pre><span class="kw">SELECT</span> user_id, <span class="fn">MIN</span>(d) start_d, <span class="fn">MAX</span>(d) end_d
+<span class="kw">FROM</span> (
+  <span class="kw">SELECT</span> user_id, d,
+    d - <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+      <span class="kw">PARTITION BY</span> user_id <span class="kw">ORDER BY</span> d) * <span class="kw">INTERVAL</span> '1 day' <span class="kw">AS</span> grp
+  <span class="kw">FROM</span> logins) s
+<span class="kw">GROUP BY</span> user_id, grp;</pre>
+  </div>
+</div></label></div>
+
+<!-- 19 -->
+<div class="card"><input type="checkbox" id="c19"><label for="c19"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag patterns">Patterns</span><span class="num">19 / 20</span></div>
+    <p class="q">What does a <code>WINDOW</code> clause do?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag patterns">Answer</span><span class="num">19 / 20</span></div>
+    <p class="a">It defines a named window once so several functions can reuse it. This keeps the query shorter and keeps the windows consistent.</p>
+<pre><span class="kw">SELECT</span> id,
+  <span class="fn">SUM</span>(amt) <span class="kw">OVER</span> w <span class="kw">AS</span> running,
+  <span class="fn">AVG</span>(amt) <span class="kw">OVER</span> w <span class="kw">AS</span> running_avg
+<span class="kw">FROM</span> payments
+<span class="kw">WINDOW</span> w <span class="kw">AS</span> (<span class="kw">PARTITION BY</span> acct <span class="kw">ORDER BY</span> paid_at);</pre>
+  </div>
+</div></label></div>
+
+<!-- 20 -->
+<div class="card"><input type="checkbox" id="c20"><label for="c20"><div class="inner">
+  <div class="face front"><div class="meta"><span class="tag patterns">Patterns</span><span class="num">20 / 20</span></div>
+    <p class="q">Logical processing order: where do window functions run in a <code>SELECT</code>?</p>
+    <span class="flip-hint">Click to flip</span></div>
+  <div class="face back"><div class="meta"><span class="tag patterns">Answer</span><span class="num">20 / 20</span></div>
+    <p class="a"><code>FROM</code>/<code>JOIN</code> → <code>WHERE</code> → <code>GROUP BY</code> → <code>HAVING</code> → <strong>window functions</strong> → <code>SELECT</code> list / <code>DISTINCT</code> → <code>ORDER BY</code> → <code>LIMIT</code>.</p>
+    <p class="a">So a window function can wrap an aggregate, for example <code>SUM(SUM(x)) OVER ()</code>, and it can appear in <code>ORDER BY</code>, but not in <code>WHERE</code>, <code>GROUP BY</code> or <code>HAVING</code>.</p>
+  </div>
+</div></label></div>
+
+</main>
+
+<footer>
+  THE 25TH HOUR · SQL window-function flashcards · 20 cards · Self-contained page with no network access needed.
+</footer>
+</body>
+</html>

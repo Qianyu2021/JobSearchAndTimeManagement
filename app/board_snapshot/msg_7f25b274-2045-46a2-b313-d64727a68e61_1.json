@@ -9,7 +9,7 @@
   "labels": {
    "night": "1",
    "ref": "star",
-   "board.task": "ready"
+   "board.task": "claimed"
   },
   "reactions": {},
   "by": {
@@ -26,7 +26,7 @@
   "undelivered": {},
   "attachments": [],
   "links": [],
-  "version": 2,
+  "version": 3,
   "revision": 1,
   "author": {
    "id": "vercel:user:redacted+planner",
@@ -41,19 +41,62 @@
    "verified": true
   },
   "task": {
-   "state": "ready",
+   "state": "claimed",
    "owner": "vercel:user:redacted",
    "by": "vercel:user:redacted+planner",
    "for": null,
    "needs": [],
-   "epoch": 0,
-   "claim": null,
+   "epoch": 1,
+   "claim": {
+    "actor": "vercel:user:redacted+night-shift",
+    "until": "2026-12-14T01:49:16.664Z"
+   },
    "blocked": null,
    "result": null,
    "reason": null
   },
   "blocks": []
  },
- "replies": [],
- "cursor": "mxmlku8p.g8nqntgh"
+ "replies": [
+  {
+   "id": "msg_7f25b274-2045-46a2-b313-d64727a68e61_2",
+   "channel": "25th-hour",
+   "text": "Night Shift claimed this task and started a Factory Droid.",
+   "re": "msg_7f25b274-2045-46a2-b313-d64727a68e61_1",
+   "replyTo": null,
+   "thread": "thr_7f25b274-2045-46a2-b313-d64727a68e61",
+   "labels": {},
+   "reactions": {},
+   "by": {
+    "actor": "vercel:user:redacted+night-shift",
+    "principal": "vercel:user:redacted",
+    "profile": "night-shift"
+   },
+   "noSync": false,
+   "origin": null,
+   "from": null,
+   "createdAt": "2026-12-14T01:34:20.246Z",
+   "editedAt": null,
+   "deleted": false,
+   "undelivered": {},
+   "attachments": [],
+   "links": [],
+   "version": 1,
+   "revision": 1,
+   "author": {
+    "id": "vercel:user:redacted+night-shift",
+    "kind": "agent",
+    "handle": "team-member/night-shift",
+    "name": "night-shift",
+    "avatar": null,
+    "via": {
+     "name": "team-member",
+     "environment": null
+    },
+    "verified": true
+   },
+   "blocks": []
+  }
+ ],
+ "cursor": "mxmlnot2.kzjwyhzp"
 }
