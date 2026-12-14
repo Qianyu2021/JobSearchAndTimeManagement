@@ -1,8 +1,12 @@
 {
- "taken_at": "2026-12-14 01:09 UTC",
+ "taken_at": "2026-12-14 01:34 UTC",
  "board": {
   "setup": "msg_73cfa092-821f-4734-9c89-cf231ee38c98_1",
   "search": "msg_569cab60-c16d-475a-887f-e946081614bb_1",
-  "resume": "msg_763965e6-5216-439e-bdd1-4fada00ba1e4_1"
+  "resume": "msg_763965e6-5216-439e-bdd1-4fada00ba1e4_1",
+  "flashcards": "msg_3fd2295a-ed22-4ac4-9e28-e61ff2d073cd_1",
+  "star": "msg_7f25b274-2045-46a2-b313-d64727a68e61_1",
+  "companies": "msg_380770df-244a-4698-800c-a7fec80e8c26_1",
+  "sysdesign": "msg_7473f16e-fbad-450a-bd48-4b96942a8f66_1"
  }
 }
